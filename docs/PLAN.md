@@ -345,9 +345,9 @@ Target design:
 - [x] Phase 2: schemas, rooms and handlers pass
 - [x] Phase 3: HTTP and WebSocket flow works with two clients
 - [ ] Phase 4: playable in a browser on desktop and phone-sized screens (code done; **manual browser checks pending**, see Phase 4 checklist)
-- [ ] Phase 5: runs in Docker locally
-- [ ] README explains how to run, test and build the image
-- [ ] No player can see another player's hand or face-down cards (covered by tests)
+- [ ] Phase 5: runs in Docker locally (Dockerfile written; **not built or run: Docker daemon was not running**)
+- [x] README explains how to run, test and build the image
+- [x] No player can see another player's hand or face-down cards (covered by tests)
 
 ---
 

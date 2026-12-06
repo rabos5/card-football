@@ -19,3 +19,31 @@ poetry run pytest
 poetry run ruff check .
 poetry run ruff format --check .
 ```
+
+## Frontend CSS
+
+The UI uses Tailwind CSS and daisyUI, built with the Tailwind standalone CLI
+(no Node needed). Build before running the app locally:
+
+```sh
+./scripts/build_css.sh   # downloads pinned tools on first run; writes static/css/app.css
+```
+
+## Docker
+
+```sh
+# Pick the CPU the Fargate task will use (linux/arm64 for Graviton, else linux/amd64)
+docker build --platform linux/arm64 -t family-cards .
+docker run --rm -p 8000:8000 family-cards
+```
+
+Then open <http://localhost:8000>. The app keeps all game state in memory, so
+run exactly one container; restarting it ends every game in progress.
+
+## How it works
+
+- Server-authoritative: the server shuffles, deals and holds every hand. Each
+  player only ever receives their own hand and their own face-down cards.
+- Open rules: the app moves cards and keeps a log; the family decides the game.
+- Tests start a real uvicorn server (`tests/conftest.py`) and use `requests`
+  and `aiohttp` as clients.
