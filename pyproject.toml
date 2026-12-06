@@ -1,0 +1,39 @@
+[project]
+name = "card-football"
+version = "0.1.0"
+description = "Family card table: play cards together virtually"
+authors = [
+    {name = "Ryan Bostian"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi (>=0.165.2,<0.166.0)",
+    "uvicorn[standard] (>=0.55.0,<0.56.0)",
+    "cerberus (>=1.3.8,<2.0.0)"
+]
+
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.2.0"
+pytest-asyncio = "^1.5.0"
+aiohttp = "^3.14.5"
+requests = "^2.34.2"
+ruff = "^0.17.6"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
