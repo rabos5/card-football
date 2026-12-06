@@ -208,3 +208,6 @@ __marimo__/
 
 # Built CSS (produced by scripts/build_css.sh)
 static/css/app.css
+
+# Tailwind standalone CLI binaries (downloaded by scripts/build_css.sh)
+.tools/

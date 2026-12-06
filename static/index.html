@@ -4,10 +4,88 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Family Card Table</title>
+    <link rel="stylesheet" href="/css/app.css" />
   </head>
-  <body>
-    <h1>Family Card Table</h1>
-    <p>Frontend coming in Phase 4.</p>
+  <body class="min-h-screen bg-base-200">
+    <div id="banner" class="hidden alert alert-warning rounded-none text-sm py-2" role="status"></div>
+
+    <!-- Home -->
+    <main id="home" class="mx-auto max-w-md p-4">
+      <h1 class="text-3xl font-bold my-6 text-center">Family Card Table</h1>
+      <form id="home-form" class="card bg-base-100 shadow p-4 gap-3">
+        <label class="form-control">
+          <span class="label-text mb-1">Your name</span>
+          <input id="name-input" class="input input-bordered w-full" maxlength="20" autocomplete="nickname" required />
+        </label>
+        <label class="form-control">
+          <span class="label-text mb-1">Table code (to join)</span>
+          <input id="code-input" class="input input-bordered w-full uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" />
+        </label>
+        <p id="home-error" class="text-error text-sm min-h-5" role="alert"></p>
+        <div class="flex gap-2">
+          <button type="button" id="create-btn" class="btn btn-primary flex-1">Create table</button>
+          <button type="button" id="join-btn" class="btn btn-secondary flex-1">Join table</button>
+        </div>
+      </form>
+    </main>
+
+    <!-- Table -->
+    <main id="table" class="hidden mx-auto max-w-3xl p-2 pb-10 flex flex-col gap-3">
+      <header class="flex flex-wrap items-center gap-2 bg-base-100 rounded-box p-2 shadow">
+        <span class="text-sm">Table <strong id="room-code" class="font-mono text-lg"></strong></span>
+        <button id="copy-btn" class="btn btn-xs">Copy link</button>
+        <span id="status" class="badge badge-success">Connected</span>
+        <span class="ml-auto text-sm">You: <strong id="my-name"></strong></span>
+        <button id="leave-btn" class="btn btn-xs btn-ghost">Leave</button>
+      </header>
+
+      <section aria-label="Players"><ul id="seats" class="flex flex-wrap gap-2"></ul></section>
+
+      <section aria-label="Table" class="bg-base-100 rounded-box p-3 shadow flex gap-4 items-start min-h-32">
+        <div id="stack" class="flex flex-col items-center gap-1"></div>
+        <div id="played" class="flex flex-wrap gap-3"></div>
+      </section>
+
+      <section aria-label="Your hand" class="bg-base-100 rounded-box p-3 shadow">
+        <div class="flex items-center gap-2 mb-2">
+          <h2 class="font-semibold">Your hand (<span id="hand-count">0</span>)</h2>
+          <select id="sort-select" class="select select-xs select-bordered ml-auto" aria-label="Sort hand">
+            <option value="none">Unsorted</option>
+            <option value="suit">Sort by suit</option>
+            <option value="rank">Sort by rank</option>
+          </select>
+        </div>
+        <div id="hand" class="flex flex-wrap gap-2 min-h-20"></div>
+      </section>
+
+      <section aria-label="Actions" class="flex flex-wrap gap-2 items-center">
+        <button id="draw-btn" class="btn btn-sm btn-primary">Draw</button>
+        <button id="play-up-btn" class="btn btn-sm">Play face up</button>
+        <button id="play-down-btn" class="btn btn-sm">Play face down</button>
+        <button id="take-btn" class="btn btn-sm">Take</button>
+        <button id="flip-btn" class="btn btn-sm">Flip</button>
+        <select id="pass-select" class="select select-sm select-bordered" aria-label="Pass to player"></select>
+        <button id="pass-btn" class="btn btn-sm">Pass</button>
+      </section>
+
+      <section id="host-panel" class="hidden bg-base-100 rounded-box p-3 shadow flex flex-wrap items-center gap-2" aria-label="Host controls">
+        <h2 class="font-semibold mr-2">Host</h2>
+        <div class="join">
+          <button id="minus-btn" class="btn btn-sm join-item" aria-label="Fewer cards">−</button>
+          <input id="per-player" class="input input-sm input-bordered join-item w-14 text-center" type="number" min="1" value="5" aria-label="Cards each" />
+          <button id="plus-btn" class="btn btn-sm join-item" aria-label="More cards">+</button>
+        </div>
+        <button id="deal-btn" class="btn btn-sm btn-accent">Deal</button>
+        <button id="collect-btn" class="btn btn-sm">Collect</button>
+        <button id="shuffle-btn" class="btn btn-sm">Shuffle stack</button>
+      </section>
+
+      <details class="bg-base-100 rounded-box p-3 shadow">
+        <summary class="cursor-pointer font-semibold">Activity log</summary>
+        <ol id="log" class="mt-2 text-sm flex flex-col gap-1"></ol>
+      </details>
+    </main>
+
     <script src="/app.js"></script>
   </body>
 </html>
