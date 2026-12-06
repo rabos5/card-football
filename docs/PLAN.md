@@ -340,8 +340,8 @@ Target design:
 
 ## 11. Definition of done for v1
 
-- [ ] Phase 0: scaffold, health check, tooling passes
-- [ ] Phase 1: game logic and invariant tests pass
+- [x] Phase 0: scaffold, health check, tooling passes
+- [x] Phase 1: game logic and invariant tests pass
 - [ ] Phase 2: schemas, rooms and handlers pass
 - [ ] Phase 3: HTTP and WebSocket flow works with two clients
 - [ ] Phase 4: playable in a browser on desktop and phone-sized screens
