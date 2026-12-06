@@ -6,7 +6,7 @@ Time is always passed in so the logic is testable.
 
 import asyncio
 import secrets
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from app import config, game
 
@@ -101,19 +101,27 @@ def lock_for(code: str) -> asyncio.Lock:
     return _LOCKS.setdefault(normalize_code(code), asyncio.Lock())
 
 
-async def run_locked(code: str, fn: Callable[[dict], dict], now: float) -> dict:
+async def run_locked(
+    code: str,
+    fn: Callable[[dict], dict],
+    now: float,
+    on_change: Callable[[dict], Awaitable[None]] | None = None,
+) -> dict:
     """Apply `fn(room) -> new room` under the room's lock and store the result.
 
-    If `fn` raises, the stored room is left untouched.
+    If `fn` raises, the stored room is left untouched. `on_change` (for
+    broadcasting) is awaited while the lock is still held, so clients never
+    see states out of order.
     """
     code = normalize_code(code)
     async with lock_for(code):
         room = _ROOMS.get(code)
         if room is None:
             raise KeyError(code)
-        new = fn(room)
-        new = {**new, "last_active": now}
+        new = {**fn(room), "last_active": now}
         _ROOMS[code] = new
+        if on_change is not None:
+            await on_change(new)
         return new
 
 
