@@ -4,7 +4,7 @@ import { initDnd, seatingRowDrag } from "./dnd.js";
 import { connect, disconnect, loadSession, saveSession, send, setHandlers } from "./net.js";
 import { layoutHand, render, renderSeatingList, renderItems, renderSeats, seatOrder } from "./render.js";
 import { ui } from "./store.js";
-import { $ } from "./util.js";
+import { $, stepBid } from "./util.js";
 
 // ---------- screens ----------
 function show(screen) {
@@ -199,6 +199,16 @@ function bindGame() {
     send(to && to !== ui.state.you.id ? { type: "collect_trick", to } : { type: "collect_trick" });
   };
   $("collect-all-btn").onclick = () => confirm("Collect every card back into one shuffled stack?") && send({ type: "collect_all" });
+  // Bid: sent on stepper clicks, and when typing is finished (Enter or blur)
+  const setBid = (bid) => {
+    $("bid-input").value = bid;
+    send({ type: "set_bid", bid });
+  };
+  $("bid-minus").onclick = () => setBid(stepBid($("bid-input").value, -1));
+  $("bid-plus").onclick = () => setBid(stepBid($("bid-input").value, 1));
+  $("bid-clear").onclick = () => setBid("");
+  $("bid-input").onchange = (e) => setBid(e.target.value.trim());
+  $("bid-input").onkeydown = (e) => e.key === "Enter" && e.target.blur();
   bindChat();
   window.addEventListener("resize", layoutHand);
   document.addEventListener("keydown", onKey);

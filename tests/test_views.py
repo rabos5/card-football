@@ -92,3 +92,13 @@ def test_log_in_view_is_copy() -> None:
     view = views.view_for(room, "p1")
     view["log"].clear()
     assert room["log"]
+
+
+def test_bids_are_public_to_every_player() -> None:
+    room = game.set_bid(dealt_room(), "p2", "blind nil")
+    room = game.set_bid(room, "p3", "2")
+    for pid in room["players"]:
+        by_id = {p["id"]: p for p in views.view_for(room, pid)["players"]}
+        assert by_id["p1"]["bid"] == ""
+        assert by_id["p2"]["bid"] == "blind nil"
+        assert by_id["p3"]["bid"] == "2"

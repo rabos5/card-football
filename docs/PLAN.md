@@ -109,6 +109,7 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
             "token": "...",
             "connected": True,
             "hand": ["AS", "10H"],  # order is meaningful and persisted
+            "bid": "3",  # short public text, "" = none
             "won": [
                 ["KD", "2C"],
                 ["9S"],
@@ -151,6 +152,7 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
             "connected": True,
             "hand_count": 5,
             "won_tricks": 2,
+            "bid": "3",
             "won_cards": 6,
             "is_host": True,
         }
@@ -197,6 +199,7 @@ All state changes happen on the server. Each action validates the sender, applie
 | `reorder_hand` `{order}` | Exact permutation of your current hand; persisted on the server. |
 | `sort_hand` `{by: "suit"\|"rank", descending=false, ace_high=true}` | `cards.sort_hand`. Suit order is spades, hearts, clubs, diamonds; ranks ascend within a suit (and suits within a rank); `descending` reverses everything. New cards are appended, never auto-sorted. |
 | `collect_trick` `{to?}` | Move all table cards into one new trick in `to`'s won pile (default: yourself). Only the host may name someone else. Error if the table is empty. Log: "Ana collected a trick" / "Ryan gave a trick to Sam". |
+| `set_bid` `{bid}` | Set **your own** bid: up to 10 printable characters after trimming ("blind nil", "0"-"6" in Card Football; higher or other text for games like Spades). Empty clears it. Visible to everyone. Not logged. `collect_all` clears every bid; `deal` does not. |
 | `chat` `{text}` | 1-500 chars after trimming; stored in `room["chat"]` (last 200) with a server timestamp. At most 5 per 10 s per player. Not part of the state view. |
 | `ping` | Keepalive; no state change. |
 
@@ -259,6 +262,8 @@ Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler
 **Round table**: a CSS-gradient felt oval with a wood rim. Seats sit on an ellipse in percentages; the viewer is at the bottom and seat `i` (relative to the viewer) is at angle `90deg + i * 360 / n`, so play runs clockwise on screen (bottom, left, top, right). A nameplate shows a coloured initial avatar, name, host crown, a green or grey connected dot, a fan of up to 7 card backs with an `xN` badge, and the won pile with an `xN` tricks badge. The highlighted player (`next_player_id`) has a glowing ring and a "deals first" label; the host clicks a seat to move it. The draw stack and its count sit in a side panel next to the table (above it on phones), not on the felt; click it or drag it to your hand to draw. The centre of the table holds only the played cards, placed toward their owner's side with a stable per-slot rotation, plus the **Trick (N)** drag handle. Your hand is a fanned row under the table that never scrolls: cards overlap more as the hand grows (26 cards fit).
 
 **Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log) plus **Seating** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
+
+**Bids**: a **My bid** control above your hand: `−` / `+` step through none, blind nil, 0, 1, 2, ... (up to 99), or type any short text (suggestions: blind nil, 0-6). Each nameplate shows a `Bid: X` badge to everyone. The app does not score or enforce bids.
 
 **Selection** (local only, never sent): tap a hand card to select it, tap again to deselect. The selected card rises 16px with a thick primary border and glow; `aria-pressed` is set. **Play** and **Play face down** appear while a card is selected; Pass uses it too. `Enter` plays it face up, `Escape` deselects. Selection survives state updates, drags, reorders and sorts while the card is still in the hand. A table card can be tapped to select it for **Take** and **Flip**.
 
@@ -407,4 +412,5 @@ Run `./scripts/build_css.sh` and `poetry run uvicorn app.main:app`, then use 3 w
 7. **Sort**: Suit and Rank buttons, a second click toggles descending, Ace high toggle; the order persists after a refresh.
 8. **Seating dialog**: drag the grip and use the arrows; all windows update.
 9. **Chat**: messages show on every window with name and local time, your own on the right, unread badge while closed, history on reconnect, rate-limit error after 5 quick messages.
-10. **Privacy**: no window ever shows another player's hand or face-down cards.
+10. **Bids**: set a bid with the stepper and by typing; it appears on that seat in every window; **Collect all** clears bids; the badge fits on a phone with 8 players.
+11. **Privacy**: no window ever shows another player's hand or face-down cards.

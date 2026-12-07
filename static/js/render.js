@@ -85,6 +85,7 @@ function seatNode(p, pos) {
   fan.setAttribute("aria-label", `${p.hand_count} cards in hand`);
 
   plate.append(top, fan);
+  if (p.bid) plate.append(el("span", "badge badge-warning badge-sm max-w-full whitespace-nowrap font-bold", `Bid: ${p.bid}`));
   if (isNext) plate.append(el("span", "text-[10px] font-bold text-yellow-600", "deals first"));
   wrap.append(plate);
 
@@ -268,6 +269,12 @@ export function renderControls() {
   $("tray-collect-btn").disabled = s.table.length === 0;
 }
 
+export function renderBid() {
+  const input = $("bid-input");
+  // Don't overwrite what the player is typing.
+  if (document.activeElement !== input) input.value = playerById(ui.state.you.id)?.bid || "";
+}
+
 export function renderHeader() {
   $("room-code").textContent = ui.state.code;
 }
@@ -364,6 +371,7 @@ export function render() {
   renderItems();
   renderHand();
   renderControls();
+  renderBid();
   renderLog();
   maybeAnimateDeal();
 }

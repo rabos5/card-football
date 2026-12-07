@@ -64,6 +64,7 @@ def _make_player(player_id: str, name: str, token: str) -> dict:
         "token": token,
         "connected": True,
         "hand": [],
+        "bid": "",  # short public text, e.g. "blind nil" or "3"
         "won": [],  # list of tricks; each trick is a list of card ids
         "chat_times": [],  # recent chat timestamps (rate limiting), never in views
     }
@@ -242,6 +243,7 @@ def collect_all(
         for trick in player["won"]:
             new["stack"].extend(trick)
         player["won"] = []
+        player["bid"] = ""  # bids are per hand
     new["stack"].extend(e["card"] for e in new["table"])
     new["table"] = []
     new["stack"] = cards.shuffle(new["stack"], shuffle_fn)
@@ -384,6 +386,22 @@ def sort_hand(
     new = copy.deepcopy(room)
     hand = new["players"][player_id]["hand"]
     new["players"][player_id]["hand"] = cards.sort_hand(hand, by, descending, ace_high)
+    return new
+
+
+# ---------- bids ----------
+
+
+def set_bid(room: dict, player_id: str, bid: str) -> dict:
+    """Set your own short, public bid (empty clears it). No log line."""
+    _require_player(room, player_id)
+    cleaned = bid.strip()
+    if len(cleaned) > config.BID_MAX_CHARS:
+        raise ValueError(f"A bid can be at most {config.BID_MAX_CHARS} characters")
+    if not cleaned.isprintable():
+        raise ValueError("A bid can only contain printable characters")
+    new = copy.deepcopy(room)
+    new["players"][player_id]["bid"] = cleaned
     return new
 
 

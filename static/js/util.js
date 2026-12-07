@@ -29,3 +29,15 @@ export function formatTime(epochSeconds) {
   const today = d.toDateString() === now.toDateString();
   return today ? hm : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${hm}`;
 }
+
+// The bid stepper: none -> blind nil -> 0 -> 1 -> ... (typed text is also fine).
+export function stepBid(current, delta) {
+  const value = current.trim().toLowerCase();
+  if (value === "") return delta > 0 ? "blind nil" : "";
+  if (value === "blind nil") return delta > 0 ? "0" : "";
+  if (/^\d+$/.test(value)) {
+    const next = Number(value) + delta;
+    return next < 0 ? "blind nil" : String(Math.min(next, 99));
+  }
+  return delta > 0 ? "0" : "";
+}

@@ -40,6 +40,8 @@ def test_whole_hand_through_handlers() -> None:
     room = run(room, a, type="play", card=top, face_up=True)
     room = run(room, a, type="collect_trick")
     assert room["players"][a]["won"] == [[top]]
+    room = run(room, a, type="set_bid", bid="2")
+    assert room["players"][a]["bid"] == "2"
     room = run(room, a, type="chat", text="gg")
     assert room["chat"][-1]["text"] == "gg" and room["chat"][-1]["ts"] == 1.0
     room = run(room, h, type="make_host", player_id=a)

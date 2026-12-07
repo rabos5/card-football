@@ -61,6 +61,15 @@ MESSAGE_SCHEMAS: dict[str, dict] = {
         descending={"type": "boolean", "default": False},
         ace_high={"type": "boolean", "default": True},
     ),
+    "set_bid": _message(
+        bid={
+            "type": "string",
+            "required": True,
+            "coerce": _strip,
+            "empty": True,
+            "maxlength": config.BID_MAX_CHARS,
+        }
+    ),
     "collect_trick": _message(to={"type": "string", "minlength": 1, "maxlength": 40}),
     "chat": _message(
         text={

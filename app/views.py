@@ -28,6 +28,7 @@ def _player_entry(room: dict, player_id: str, seat: int) -> dict:
         "seat": seat,
         "connected": player["connected"],
         "hand_count": len(player["hand"]),
+        "bid": player["bid"],  # public on purpose
         "won_tricks": len(player["won"]),
         "won_cards": sum(len(trick) for trick in player["won"]),
         "is_host": room["host_id"] == player_id,

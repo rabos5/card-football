@@ -71,6 +71,20 @@
       </div>
 
       <section id="hand-zone" data-drop="hand" class="rounded-box bg-base-100/90 p-2 shadow" aria-label="Your hand">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <label for="bid-input" class="text-sm font-semibold">My bid</label>
+          <span class="join">
+            <button id="bid-minus" type="button" class="btn btn-sm join-item" aria-label="Lower bid">−</button>
+            <input id="bid-input" class="input input-sm input-bordered join-item w-24 text-center" maxlength="10" list="bid-options" placeholder="none" autocomplete="off" />
+            <button id="bid-plus" type="button" class="btn btn-sm join-item" aria-label="Raise bid">+</button>
+          </span>
+          <button id="bid-clear" type="button" class="btn btn-sm btn-ghost">Clear</button>
+          <span class="text-xs opacity-70">Everyone can see this</span>
+          <datalist id="bid-options">
+            <option value="blind nil"></option><option value="0"></option><option value="1"></option><option value="2"></option>
+            <option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option>
+          </datalist>
+        </div>
         <div class="flex flex-wrap items-center gap-2 min-h-8 mb-1" id="hand-bar">
           <button id="collect-btn" class="btn btn-sm btn-success hidden">Collect trick</button>
           <button id="draw-btn" class="btn btn-sm btn-success">Draw</button>

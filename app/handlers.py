@@ -77,6 +77,10 @@ def handle_collect_trick(room: dict, player_id: str, message: dict, now: float) 
     return game.collect_trick(room, player_id, message.get("to"))
 
 
+def handle_set_bid(room: dict, player_id: str, message: dict, now: float) -> dict:
+    return game.set_bid(room, player_id, message["bid"])
+
+
 def handle_chat(room: dict, player_id: str, message: dict, now: float) -> dict:
     return game.add_chat(room, player_id, message["text"], now)
 
@@ -101,6 +105,7 @@ HANDLERS: dict[str, Handler] = {
     "reorder_hand": handle_reorder_hand,
     "sort_hand": handle_sort_hand,
     "collect_trick": handle_collect_trick,
+    "set_bid": handle_set_bid,
     "chat": handle_chat,
     "ping": handle_ping,
 }

@@ -155,6 +155,7 @@ def test_no_action_changes_next_player_except_set_and_removal() -> None:
         lambda r: game.reorder_players(r, "p1", ["p4", "p3", "p2", "p1"]),
         lambda r: game.make_host(r, "p1", "p2"),
         lambda r: game.set_connected(r, "p3", False),
+        lambda r: game.set_bid(r, "p2", "3"),
         lambda r: game.add_player(r, "p5", "P5", "t", 8, 1.0),
         lambda r: game.remove_player(r, "p2", "p4"),  # p2 is host now
         lambda r: game.collect_all(r, "p2"),
@@ -517,3 +518,37 @@ def test_full_hand_invariant_throughout() -> None:
     for step in steps:
         room = step(room)
         assert_valid_room(room)
+
+
+# ---------- bids ----------
+
+
+def test_set_bid_is_stored_trimmed_and_can_be_cleared() -> None:
+    room = make_room(2)
+    assert room["players"]["p2"]["bid"] == ""
+    room = game.set_bid(room, "p2", "  blind nil ")
+    assert room["players"]["p2"]["bid"] == "blind nil"
+    assert room["players"]["p1"]["bid"] == ""  # only the sender's bid changes
+    room = game.set_bid(room, "p2", "")
+    assert room["players"]["p2"]["bid"] == ""
+    assert_valid_room(room)
+
+
+def test_set_bid_validation() -> None:
+    room = make_room(2)
+    for ok in ("0", "6", "12", "blind nil", "nil", "x" * 10):
+        assert game.set_bid(room, "p1", ok)["players"]["p1"]["bid"] == ok
+    for bad in ("x" * 11, "a\nb", "tab\there"):
+        with pytest.raises(ValueError):
+            game.set_bid(room, "p1", bad)
+    with pytest.raises(ValueError):
+        game.set_bid(room, "nobody", "1")
+
+
+def test_collect_all_clears_bids_but_deal_does_not() -> None:
+    room = game.set_bid(make_room(2), "p1", "4")
+    room = game.set_bid(room, "p2", "blind nil")
+    room = game.deal(room, "p1", 5)
+    assert room["players"]["p1"]["bid"] == "4"
+    room = game.collect_all(room, "p1", no_shuffle)
+    assert all(p["bid"] == "" for p in room["players"].values())

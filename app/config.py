@@ -13,3 +13,4 @@ CHAT_KEEP: int = 200
 CHAT_MAX_CHARS: int = 500
 CHAT_RATE_COUNT: int = 5  # messages ...
 CHAT_RATE_SECONDS: float = 10.0  # ... per this many seconds, per player
+BID_MAX_CHARS: int = 10  # e.g. "blind nil", "0", "12"

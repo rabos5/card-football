@@ -15,6 +15,9 @@ from app import schemas
         {"type": "collect_trick"},
         {"type": "collect_trick", "to": "p_ab12"},
         {"type": "chat", "text": "hello"},
+        {"type": "set_bid", "bid": "blind nil"},
+        {"type": "set_bid", "bid": "3"},
+        {"type": "set_bid", "bid": ""},
         {"type": "draw"},
         {"type": "play", "card": "10H", "face_up": True},
         {"type": "take", "slot": 3},
@@ -43,6 +46,10 @@ def test_valid_messages(message: dict) -> None:
         {"type": "set_next_player"},
         {"type": "collect_trick", "to": ""},
         {"type": "collect_trick", "to": 5},
+        {"type": "set_bid"},
+        {"type": "set_bid", "bid": 3},
+        {"type": "set_bid", "bid": "x" * 11},
+        {"type": "set_bid", "bid": "3", "extra": 1},
         {"type": "chat"},
         {"type": "chat", "text": ""},
         {"type": "chat", "text": "   "},
@@ -105,3 +112,7 @@ def test_chat_text_is_trimmed_and_limit_is_500() -> None:
         len(schemas.validate_message({"type": "chat", "text": "x" * 500})["text"])
         == 500
     )
+
+
+def test_bid_is_trimmed() -> None:
+    assert schemas.validate_message({"type": "set_bid", "bid": " 4 "})["bid"] == "4"

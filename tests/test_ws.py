@@ -201,6 +201,23 @@ async def test_reconnect_keeps_seat_hand_order_and_host_flag(server_url: str) ->
         assert next(p for p in again["players"] if p["name"] == "Ryan")["connected"]
 
 
+async def test_bids_are_visible_to_everyone_and_cleared_by_collect_all(
+    server_url: str,
+) -> None:
+    async with aiohttp.ClientSession() as session:
+        _, _, (ws_h, ws_a) = await table(server_url, session, ["Ryan", "Ana"])
+        await ws_a.send_json({"type": "set_bid", "bid": "blind nil"})
+        for ws in (ws_h, ws_a):
+            state = await drain(ws)
+            ana = next(p for p in state["players"] if p["name"] == "Ana")
+            assert ana["bid"] == "blind nil"
+        await ws_a.send_json({"type": "set_bid", "bid": "x" * 11})
+        assert (await next_of(ws_a, "error"))["type"] == "error"
+        await ws_h.send_json({"type": "collect_all"})
+        state = await drain(ws_a)
+        assert all(p["bid"] == "" for p in state["players"])
+
+
 async def test_reorder_hand_over_the_wire(server_url: str) -> None:
     async with aiohttp.ClientSession() as session:
         _, _, (ws_h, _) = await table(server_url, session, ["Ryan", "Ana"])
