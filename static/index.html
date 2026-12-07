@@ -17,11 +17,11 @@
       </div>
       <p id="home-message" class="text-sm text-warning min-h-5 text-center" role="status"></p>
       <div id="resume-box" class="hidden w-full flex flex-col items-center gap-1">
-        <button id="resume-btn" class="btn btn-primary btn-lg w-full">Resume your table</button>
+        <button id="resume-btn" class="btn btn-success btn-lg w-full">Resume your table</button>
         <button id="forget-btn" class="btn btn-ghost btn-xs">Forget this table</button>
       </div>
       <div class="flex gap-3 w-full">
-        <button id="open-create" class="btn btn-secondary flex-1">Create table</button>
+        <button id="open-create" class="btn btn-success flex-1">Create table</button>
         <button id="open-join" class="btn flex-1">Join table</button>
       </div>
     </main>
@@ -31,7 +31,7 @@
         <h2 class="font-bold text-lg">Create a table</h2>
         <input id="create-name" class="input input-bordered w-full" placeholder="Your name" maxlength="20" autocomplete="nickname" required />
         <p id="create-error" class="text-error text-sm min-h-5" role="alert"></p>
-        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Create</button></div>
+        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-success">Create</button></div>
       </form>
       <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
     </dialog>
@@ -43,7 +43,7 @@
         <input id="join-code" class="input input-bordered w-full uppercase font-mono" placeholder="Table code" maxlength="6" autocapitalize="characters" autocomplete="off" required />
         <p id="join-error" class="text-error text-sm min-h-5" role="alert"></p>
         <button id="reclaim-btn" type="button" class="btn btn-warning btn-sm hidden">That's me: take my seat back</button>
-        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Join</button></div>
+        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-success">Join</button></div>
       </form>
       <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
     </dialog>
@@ -72,9 +72,9 @@
 
       <section id="hand-zone" data-drop="hand" class="rounded-box bg-base-100/90 p-2 shadow" aria-label="Your hand">
         <div class="flex flex-wrap items-center gap-2 min-h-8 mb-1" id="hand-bar">
-          <button id="collect-btn" class="btn btn-sm btn-accent hidden">Collect trick</button>
-          <button id="draw-btn" class="btn btn-sm">Draw</button>
-          <button id="play-up-btn" class="btn btn-sm btn-primary hidden">Play</button>
+          <button id="collect-btn" class="btn btn-sm btn-success hidden">Collect trick</button>
+          <button id="draw-btn" class="btn btn-sm btn-success">Draw</button>
+          <button id="play-up-btn" class="btn btn-sm btn-success hidden">Play</button>
           <button id="play-down-btn" class="btn btn-sm hidden">Play face down</button>
           <select id="pass-select" class="select select-sm select-bordered hidden" aria-label="Pass to player"></select>
           <button id="pass-btn" class="btn btn-sm hidden">Pass</button>
@@ -97,19 +97,19 @@
 
       <section id="tray" class="hidden sticky bottom-2 z-30 rounded-box bg-base-100 p-2 shadow-lg border border-base-300 flex flex-wrap items-center gap-2" aria-label="Dealer's tray">
         <span class="font-semibold text-sm">Dealer</span>
-        <button id="shuffle-btn" class="btn btn-sm"><b>1</b> Shuffle</button>
+        <button id="shuffle-btn" class="btn btn-sm">Shuffle</button>
         <span class="flex items-center gap-1">
-          <button id="deal-btn" class="btn btn-sm btn-primary"><b>2</b> Deal <span id="deal-n">5</span> each</button>
+          <button id="deal-btn" class="btn btn-sm btn-success">Deal <span id="deal-n">5</span> each</button>
           <span class="join">
             <button id="minus-btn" class="btn btn-sm join-item" aria-label="Fewer cards">−</button>
             <button id="plus-btn" class="btn btn-sm join-item" aria-label="More cards">+</button>
           </span>
         </span>
         <span class="flex items-center gap-1">
-          <button id="tray-collect-btn" class="btn btn-sm"><b>3</b> Collect trick for</button>
+          <button id="tray-collect-btn" class="btn btn-sm">Collect trick for</button>
           <select id="tray-collect-for" class="select select-sm select-bordered" aria-label="Collect trick for player"></select>
         </span>
-        <button id="collect-all-btn" class="btn btn-sm btn-warning"><b>4</b> Collect all</button>
+        <button id="collect-all-btn" class="btn btn-sm btn-warning">Collect all</button>
       </section>
     </main>
 
@@ -132,7 +132,7 @@
       <div id="chat-list" class="flex-1 overflow-y-auto p-2" aria-live="polite"></div>
       <form id="chat-form" class="p-2 flex gap-2 border-t border-base-300">
         <input id="chat-input" class="input input-bordered input-sm flex-1" maxlength="500" placeholder="Say something…" autocomplete="off" />
-        <button class="btn btn-sm btn-primary">Send</button>
+        <button class="btn btn-sm btn-success">Send</button>
       </form>
     </aside>
 
