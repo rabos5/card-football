@@ -37,7 +37,7 @@ export function stepBid(current, delta) {
   if (value === "blind nil") return delta > 0 ? "0" : "";
   if (/^\d+$/.test(value)) {
     const next = Number(value) + delta;
-    return next < 0 ? "blind nil" : String(Math.min(next, 99));
+    return next < 0 ? "blind nil" : String(Math.min(next, 1000));
   }
   return delta > 0 ? "0" : "";
 }

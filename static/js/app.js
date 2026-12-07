@@ -56,7 +56,10 @@ setHandlers({
   },
   chatHistory: setChatHistory,
   chat: addChatMessage,
-  error: (message) => banner(message, 4000),
+  error(message) {
+    banner(message, 4000);
+    render();
+  },
   gone: (message) => goHome(message, { forget: true }),
   status(connected) {
     const node = $("status");
@@ -208,7 +211,11 @@ function bindGame() {
   $("bid-plus").onclick = () => setBid(stepBid($("bid-input").value, 1));
   $("bid-clear").onclick = () => setBid("");
   $("bid-input").onchange = (e) => setBid(e.target.value.trim());
-  $("bid-input").onkeydown = (e) => e.key === "Enter" && e.target.blur();
+  $("bid-input").onkeydown = (e) => {
+    if (e.key === "Enter") e.target.blur();
+  };
+  // Select what's there on focus, so typing replaces the current bid
+  $("bid-input").onfocus = (e) => e.target.select();
   bindChat();
   window.addEventListener("resize", layoutHand);
   document.addEventListener("keydown", onKey);

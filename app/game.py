@@ -5,6 +5,7 @@ Inputs are never mutated. The top of the stack is index -1.
 """
 
 import copy
+import re
 from collections.abc import Callable
 
 from app import cards, config
@@ -400,6 +401,8 @@ def set_bid(room: dict, player_id: str, bid: str) -> dict:
         raise ValueError(f"A bid can be at most {config.BID_MAX_CHARS} characters")
     if not cleaned.isprintable():
         raise ValueError("A bid can only contain printable characters")
+    if re.fullmatch(r"[0-9]+", cleaned) and int(cleaned) > config.BID_MAX_NUMBER:
+        raise ValueError(f"A bid can be at most {config.BID_MAX_NUMBER}")
     new = copy.deepcopy(room)
     new["players"][player_id]["bid"] = cleaned
     return new

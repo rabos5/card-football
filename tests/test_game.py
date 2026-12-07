@@ -552,3 +552,12 @@ def test_collect_all_clears_bids_but_deal_does_not() -> None:
     assert room["players"]["p1"]["bid"] == "4"
     room = game.collect_all(room, "p1", no_shuffle)
     assert all(p["bid"] == "" for p in room["players"].values())
+
+
+def test_numeric_bids_go_up_to_1000() -> None:
+    room = make_room(2)
+    for ok in ("7", "13", "250", "1000", "0007"):
+        assert game.set_bid(room, "p1", ok)["players"]["p1"]["bid"] == ok
+    for bad in ("1001", "99999"):
+        with pytest.raises(ValueError, match="1000"):
+            game.set_bid(room, "p1", bad)

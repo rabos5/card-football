@@ -61,3 +61,11 @@ def test_index_loads_module_entry_and_css() -> None:
     html = (STATIC / "index.html").read_text()
     assert '<script type="module" src="/js/app.js">' in html
     assert "/css/app.css" in html
+
+
+def test_key_handlers_never_return_a_value() -> None:
+    """`el.onkeydown = (e) => cond && f()` returns false for other keys, which
+    cancels the keystroke and makes a text box impossible to type in."""
+    pattern = re.compile(r"\.onkey\w+\s*=\s*\([^)]*\)\s*=>\s*(?!\{)\S")
+    for path in JS_FILES:
+        assert not pattern.search(path.read_text()), path.name
