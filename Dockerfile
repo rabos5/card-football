@@ -33,7 +33,8 @@ RUN python -m venv /opt/poetry \
     && rm -rf /opt/poetry /root/.cache
 
 COPY app/ app/
-COPY static/index.html static/app.js static/
+COPY static/index.html static/
+COPY static/js/ static/js/
 COPY --from=css /build/static/css/app.css static/css/app.css
 
 RUN useradd --system --uid 10001 --no-create-home cards

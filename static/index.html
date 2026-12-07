@@ -6,86 +6,132 @@
     <title>Family Card Table</title>
     <link rel="stylesheet" href="/css/app.css" />
   </head>
-  <body class="min-h-screen bg-base-200">
-    <div id="banner" class="hidden alert alert-warning rounded-none text-sm py-2" role="status"></div>
+  <body class="min-h-screen bg-base-300">
+    <div id="banner" class="hidden alert alert-warning rounded-none text-sm py-2 sticky top-0 z-50" role="status"></div>
 
     <!-- Home -->
-    <main id="home" class="mx-auto max-w-md p-4">
-      <h1 class="text-3xl font-bold my-6 text-center">Family Card Table</h1>
-      <form id="home-form" class="card bg-base-100 shadow p-4 gap-3">
-        <label class="form-control">
-          <span class="label-text mb-1">Your name</span>
-          <input id="name-input" class="input input-bordered w-full" maxlength="20" autocomplete="nickname" required />
-        </label>
-        <label class="form-control">
-          <span class="label-text mb-1">Table code (to join)</span>
-          <input id="code-input" class="input input-bordered w-full uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" />
-        </label>
-        <p id="home-error" class="text-error text-sm min-h-5" role="alert"></p>
-        <div class="flex gap-2">
-          <button type="button" id="create-btn" class="btn btn-primary flex-1">Create table</button>
-          <button type="button" id="join-btn" class="btn btn-secondary flex-1">Join table</button>
-        </div>
-      </form>
+    <main id="home" class="mx-auto max-w-md p-4 flex flex-col items-center gap-5">
+      <h1 class="text-3xl font-bold mt-6">Family Card Table</h1>
+      <div class="rim rounded-[50%] p-3 w-72 h-44" aria-hidden="true">
+        <div class="felt rounded-[50%] w-full h-full flex items-center justify-center text-5xl text-white/80">♠ ♥ ♣ ♦</div>
+      </div>
+      <p id="home-message" class="text-sm text-warning min-h-5 text-center" role="status"></p>
+      <div id="resume-box" class="hidden w-full flex flex-col items-center gap-1">
+        <button id="resume-btn" class="btn btn-primary btn-lg w-full">Resume your table</button>
+        <button id="forget-btn" class="btn btn-ghost btn-xs">Forget this table</button>
+      </div>
+      <div class="flex gap-3 w-full">
+        <button id="open-create" class="btn btn-secondary flex-1">Create table</button>
+        <button id="open-join" class="btn flex-1">Join table</button>
+      </div>
     </main>
 
-    <!-- Table -->
-    <main id="table" class="hidden mx-auto max-w-3xl p-2 pb-10 flex flex-col gap-3">
-      <header class="flex flex-wrap items-center gap-2 bg-base-100 rounded-box p-2 shadow">
-        <span class="text-sm">Table <strong id="room-code" class="font-mono text-lg"></strong></span>
+    <dialog id="create-dialog" class="modal">
+      <form id="create-form" method="dialog" class="modal-box flex flex-col gap-3">
+        <h2 class="font-bold text-lg">Create a table</h2>
+        <input id="create-name" class="input input-bordered w-full" placeholder="Your name" maxlength="20" autocomplete="nickname" required />
+        <p id="create-error" class="text-error text-sm min-h-5" role="alert"></p>
+        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Create</button></div>
+      </form>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+    </dialog>
+
+    <dialog id="join-dialog" class="modal">
+      <form id="join-form" method="dialog" class="modal-box flex flex-col gap-3">
+        <h2 class="font-bold text-lg">Join a table</h2>
+        <input id="join-name" class="input input-bordered w-full" placeholder="Your name" maxlength="20" autocomplete="nickname" required />
+        <input id="join-code" class="input input-bordered w-full uppercase font-mono" placeholder="Table code" maxlength="6" autocapitalize="characters" autocomplete="off" required />
+        <p id="join-error" class="text-error text-sm min-h-5" role="alert"></p>
+        <button id="reclaim-btn" type="button" class="btn btn-warning btn-sm hidden">That's me: take my seat back</button>
+        <div class="modal-action"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Join</button></div>
+      </form>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+    </dialog>
+
+    <!-- Game -->
+    <main id="game" class="hidden mx-auto max-w-4xl p-2 pb-4 flex flex-col gap-2">
+      <header class="flex flex-wrap items-center gap-2 text-sm">
+        <span>Table <strong id="room-code" class="font-mono text-base"></strong></span>
         <button id="copy-btn" class="btn btn-xs">Copy link</button>
-        <span id="status" class="badge badge-success">Connected</span>
-        <span class="ml-auto text-sm">You: <strong id="my-name"></strong></span>
-        <button id="leave-btn" class="btn btn-xs btn-ghost">Leave</button>
+        <span id="status" class="badge badge-success badge-sm">Connected</span>
+        <button id="home-btn" class="btn btn-xs btn-ghost ml-auto">Home</button>
       </header>
 
-      <section aria-label="Players"><ul id="seats" class="flex flex-wrap gap-2"></ul></section>
-
-      <section aria-label="Table" class="bg-base-100 rounded-box p-3 shadow flex gap-4 items-start min-h-32">
-        <div id="stack" class="flex flex-col items-center gap-1"></div>
-        <div id="played" class="flex flex-wrap gap-3"></div>
-      </section>
-
-      <section aria-label="Your hand" class="bg-base-100 rounded-box p-3 shadow">
-        <div class="flex items-center gap-2 mb-2">
-          <h2 class="font-semibold">Your hand (<span id="hand-count">0</span>)</h2>
-          <select id="sort-select" class="select select-xs select-bordered ml-auto" aria-label="Sort hand">
-            <option value="none">Unsorted</option>
-            <option value="suit">Sort by suit</option>
-            <option value="rank">Sort by rank</option>
-          </select>
+      <section id="arena" class="relative w-full aspect-square sm:aspect-[16/10]" aria-label="Card table">
+        <div class="rim absolute inset-[7%_3%] rounded-[50%] p-[2.2%]">
+          <div id="felt" data-drop="felt" class="felt w-full h-full rounded-[50%]"></div>
         </div>
-        <div id="hand" class="flex flex-wrap gap-2 min-h-20"></div>
+        <div id="items" class="absolute inset-0"></div>
+        <div id="seats" class="absolute inset-0 pointer-events-none"></div>
+        <div id="facedown-zone" data-drop="facedown" class="hidden absolute left-1 bottom-1 z-40 rounded-box border-2 border-dashed border-white bg-black/50 text-white text-xs px-3 py-4">Face down</div>
       </section>
 
-      <section aria-label="Actions" class="flex flex-wrap gap-2 items-center">
-        <button id="draw-btn" class="btn btn-sm btn-primary">Draw</button>
-        <button id="play-up-btn" class="btn btn-sm">Play face up</button>
-        <button id="play-down-btn" class="btn btn-sm">Play face down</button>
-        <button id="take-btn" class="btn btn-sm">Take</button>
-        <button id="flip-btn" class="btn btn-sm">Flip</button>
-        <select id="pass-select" class="select select-sm select-bordered" aria-label="Pass to player"></select>
-        <button id="pass-btn" class="btn btn-sm">Pass</button>
-      </section>
-
-      <section id="host-panel" class="hidden bg-base-100 rounded-box p-3 shadow flex flex-wrap items-center gap-2" aria-label="Host controls">
-        <h2 class="font-semibold mr-2">Host</h2>
-        <div class="join">
-          <button id="minus-btn" class="btn btn-sm join-item" aria-label="Fewer cards">−</button>
-          <input id="per-player" class="input input-sm input-bordered join-item w-14 text-center" type="number" min="1" value="5" aria-label="Cards each" />
-          <button id="plus-btn" class="btn btn-sm join-item" aria-label="More cards">+</button>
+      <section id="hand-zone" data-drop="hand" class="rounded-box bg-base-100/90 p-2 shadow" aria-label="Your hand">
+        <div class="flex flex-wrap items-center gap-2 min-h-8 mb-1" id="hand-bar">
+          <button id="collect-btn" class="btn btn-sm btn-accent hidden">Collect trick</button>
+          <button id="draw-btn" class="btn btn-sm">Draw</button>
+          <button id="play-up-btn" class="btn btn-sm btn-primary hidden">Play</button>
+          <button id="play-down-btn" class="btn btn-sm hidden">Play face down</button>
+          <select id="pass-select" class="select select-sm select-bordered hidden" aria-label="Pass to player"></select>
+          <button id="pass-btn" class="btn btn-sm hidden">Pass</button>
+          <button id="take-btn" class="btn btn-sm hidden">Take</button>
+          <button id="flip-btn" class="btn btn-sm hidden">Flip</button>
+          <span class="ml-auto text-xs opacity-70">Hand: <span id="hand-count">0</span></span>
         </div>
-        <button id="deal-btn" class="btn btn-sm btn-accent">Deal</button>
-        <button id="collect-btn" class="btn btn-sm">Collect</button>
-        <button id="shuffle-btn" class="btn btn-sm">Shuffle stack</button>
+        <div id="hand" class="flex flex-nowrap justify-center pt-5 min-h-[100px] sm:min-h-[118px]"></div>
       </section>
 
-      <details class="bg-base-100 rounded-box p-3 shadow">
-        <summary class="cursor-pointer font-semibold">Activity log</summary>
-        <ol id="log" class="mt-2 text-sm flex flex-col gap-1"></ol>
-      </details>
+      <nav class="flex flex-wrap items-center gap-2" aria-label="Tools">
+        <button id="sort-suit" class="btn btn-sm">Sort: Suit</button>
+        <button id="sort-rank" class="btn btn-sm">Sort: Rank</button>
+        <label class="label cursor-pointer gap-1 text-xs"><input id="ace-toggle" type="checkbox" class="toggle toggle-xs" checked />Ace high</label>
+        <label class="label cursor-pointer gap-1 text-xs"><input id="facedown-toggle" type="checkbox" class="toggle toggle-xs" />Play face down</label>
+        <button id="chat-btn" class="btn btn-sm indicator">Chat<span id="chat-badge" class="indicator-item badge badge-secondary badge-xs hidden">0</span></button>
+        <button id="log-btn" class="btn btn-sm">Activity log</button>
+        <button id="seating-btn" class="btn btn-sm hidden">Seating</button>
+      </nav>
+
+      <section id="tray" class="hidden sticky bottom-2 z-30 rounded-box bg-base-100 p-2 shadow-lg border border-base-300 flex flex-wrap items-center gap-2" aria-label="Dealer's tray">
+        <span class="font-semibold text-sm">Dealer</span>
+        <button id="shuffle-btn" class="btn btn-sm"><b>1</b> Shuffle</button>
+        <span class="flex items-center gap-1">
+          <button id="deal-btn" class="btn btn-sm btn-primary"><b>2</b> Deal <span id="deal-n">5</span> each</button>
+          <span class="join">
+            <button id="minus-btn" class="btn btn-sm join-item" aria-label="Fewer cards">−</button>
+            <button id="plus-btn" class="btn btn-sm join-item" aria-label="More cards">+</button>
+          </span>
+        </span>
+        <span class="flex items-center gap-1">
+          <button id="tray-collect-btn" class="btn btn-sm"><b>3</b> Collect trick for</button>
+          <select id="tray-collect-for" class="select select-sm select-bordered" aria-label="Collect trick for player"></select>
+        </span>
+        <button id="collect-all-btn" class="btn btn-sm btn-warning"><b>4</b> Collect all</button>
+      </section>
     </main>
 
-    <script src="/app.js"></script>
+    <dialog id="log-dialog" class="modal">
+      <div class="modal-box"><h2 class="font-bold text-lg mb-2">Activity log</h2><ol id="log-list" class="text-sm flex flex-col gap-1"></ol>
+        <div class="modal-action"><form method="dialog"><button class="btn">Close</button></form></div></div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+    </dialog>
+
+    <dialog id="seating-dialog" class="modal">
+      <div class="modal-box"><h2 class="font-bold text-lg">Seating</h2>
+        <p class="text-xs opacity-70 mb-2">Clockwise play order. Drag the grip, or use the arrows.</p>
+        <ol id="seating-list" class="flex flex-col gap-1"></ol>
+        <div class="modal-action"><form method="dialog"><button class="btn">Done</button></form></div></div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+    </dialog>
+
+    <aside id="chat-panel" class="hidden fixed z-40 bottom-0 right-0 w-full sm:w-80 h-[65vh] sm:h-[28rem] bg-base-100 shadow-2xl border border-base-300 rounded-t-box flex flex-col" aria-label="Chat">
+      <div class="flex items-center p-2 border-b border-base-300"><h2 class="font-semibold">Chat</h2><button id="chat-close" class="btn btn-xs btn-ghost ml-auto" aria-label="Close chat">✕</button></div>
+      <div id="chat-list" class="flex-1 overflow-y-auto p-2" aria-live="polite"></div>
+      <form id="chat-form" class="p-2 flex gap-2 border-t border-base-300">
+        <input id="chat-input" class="input input-bordered input-sm flex-1" maxlength="500" placeholder="Say something…" autocomplete="off" />
+        <button class="btn btn-sm btn-primary">Send</button>
+      </form>
+    </aside>
+
+    <script type="module" src="/js/app.js"></script>
   </body>
 </html>

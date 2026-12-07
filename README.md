@@ -45,5 +45,7 @@ run exactly one container; restarting it ends every game in progress.
 - Server-authoritative: the server shuffles, deals and holds every hand. Each
   player only ever receives their own hand and their own face-down cards.
 - Open rules: the app moves cards and keeps a log; the family decides the game.
+- Dealing is dealer-style (one card at a time, clockwise from the highlighted seat), tricks go to the winner's pile, hands can be dragged, sorted and reordered, and there is a chat drawer.
+- Reconnecting resumes the same seat; if browser storage is cleared, join with the same name and use the "take my seat back" button (works only while that player is disconnected).
 - Tests start a real uvicorn server (`tests/conftest.py`) and use `requests`
   and `aiohttp` as clients.

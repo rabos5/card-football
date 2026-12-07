@@ -71,7 +71,7 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
 │   └── handlers.py             # message type -> handler function dispatch table
 ├── static/
 │   ├── index.html
-│   ├── app.js
+│   ├── js/                     # ES modules (no bundler): app, net, render, dnd, chat, cards, store, util
 │   ├── tailwind/
 │   │   ├── input.css           # @import "tailwindcss"; @plugin for daisyUI
 │   │   └── daisyui.mjs         # downloaded per the daisyUI standalone-CLI instructions
@@ -250,36 +250,35 @@ Names: 1-20 characters after trimming, unique within the room (case-insensitive)
 
 ---
 
-## 8. Frontend
+## 8. Frontend — updated for v1.1
 
-Vanilla JS in one file at first (`static/app.js`), split into a few modules if it passes roughly 400 lines. Mobile-first, since people will mostly be on phones.
+Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler. Mobile first. Modules: `app.js` (wiring, home, dialogs), `net.js` (session, WebSocket, backoff, ping), `render.js` (whole UI from the latest state), `dnd.js` (Pointer Events drag and drop), `chat.js`, `cards.js`, `store.js` (local UI state), `util.js`.
 
-**Screens**
-1. **Home**: "Create table" (enter a name) and "Join table" (enter a name and code). A `?code=ABC123` link pre-fills the code.
-2. **Table**:
-   - Top bar: room code with a copy-link button, a connection status indicator, and your name.
-   - Seats: a compact list or ring of players showing name, card count, host badge and a disconnected badge.
-   - Centre: the table area (played cards, face down shown as a card back) and the stack (card-back image with the count).
-   - Bottom: your hand as a row of cards that wraps or scrolls horizontally.
-   - Controls: Draw, Play face up, Play face down, Take, Flip, Pass to… (a player picker), and Sort (by suit, by rank).
-   - Host panel (host only): number-of-cards stepper capped by `limits.max_per_player`, a Deal button, Collect, Shuffle stack, Make host, and Remove player.
-   - Activity log: collapsible, newest first.
+**Home**: a centred table illustration with **Create table** and **Join table** (daisyUI dialogs). If a saved session exists, a prominent **Resume your table** button shows above them. A `?code=ABC123` link pre-fills the join dialog. If joining fails with 409 (name taken), a **take my seat back** button calls the reclaim route.
 
-**Interaction model**: tap a card to select it, then use the action buttons. This works on touch without drag and drop. Sorting is client-side only and does not change what the server stores.
+**Round table**: a CSS-gradient felt oval with a wood rim. Seats sit on an ellipse in percentages; the viewer is at the bottom and seat `i` (relative to the viewer) is at angle `90deg + i * 360 / n`, so play runs clockwise on screen (bottom, left, top, right). A nameplate shows a coloured initial avatar, name, host crown, a green or grey connected dot, a fan of up to 7 card backs with an `xN` badge, and the won pile with an `xN` tricks badge. The highlighted player (`next_player_id`) has a glowing ring and a "deals first" label; the host clicks a seat to move it. The centre holds the stack (with count) and the played cards, placed toward their owner's side with a stable per-slot rotation, plus the **Trick (N)** drag handle. Your hand is a fanned row under the table that never scrolls: cards overlap more as the hand grows (26 cards fit).
 
-**Rendering**: cards are styled with daisyUI and Tailwind utility classes. Use text suits (♠ ♥ ♦ ♣), with red for hearts and diamonds and a dark colour for spades and clubs. Include `aria-label`s such as "Ace of Spades".
+**Controls**: a sticky dealer's tray for the host (**1 Shuffle**, **2 Deal [N] each** with a stepper capped by what the stack allows, **3 Collect trick for [player]**, **4 Collect all**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log) plus **Seating** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
 
-**Networking**
-- Store `{code, player_id, token}` in `localStorage` after create or join.
-- Open the WebSocket on load if a session exists. Auto-reconnect with exponential backoff (1s up to 15s). Show a "Reconnecting…" banner.
-- Send `ping` every 25 seconds, so load balancers do not close idle connections.
-- Render purely from the latest `state` message. Do not keep optimistic local game state.
-- Escape all player-supplied text. Use `textContent`, never `innerHTML`, for names and log lines.
+**Selection** (local only, never sent): tap a hand card to select it, tap again to deselect. The selected card rises 16px with a thick primary border and glow; `aria-pressed` is set. **Play** and **Play face down** appear while a card is selected; Pass uses it too. `Enter` plays it face up, `Escape` deselects. Selection survives state updates, drags, reorders and sorts while the card is still in the hand. A table card can be tapped to select it for **Take** and **Flip**.
 
-**CSS build**
-- `scripts/build_css.sh` runs the Tailwind standalone CLI: input `static/tailwind/input.css`, output `static/css/app.css`, minified.
-- `input.css` imports Tailwind, enables daisyUI 5 as a plugin, and points Tailwind at `static/**/*.html` and `static/**/*.js`.
-- Follow the current daisyUI and Tailwind docs for the standalone-CLI setup. Check them rather than relying on memory, since the syntax has changed between versions. Pick one light and one dark daisyUI theme.
+**Drag and drop** (Pointer Events, `touch-action: none`, 6px threshold, ghost follows the pointer; taps never start drags):
+- Within the hand: placeholder at the insertion point; drop sends `reorder_hand` and applies the order locally until the next state.
+- Hand card to the felt: `play` (face down when the toggle is on); to the "Face down" zone: always face down.
+- Table card (face-up, or your own) to your hand: `take`. Stack to your hand, or tap the stack: `draw`.
+- Trick handle to a seat: `collect_trick {to}`. The host may drop on any seat, others only on their own; valid seats are highlighted and an invalid drop snaps back.
+- Keyboard: `Enter`/`Space` selects a focused card, arrow keys move it within the hand.
+- State that arrives mid-drag is applied the moment the drag ends.
+
+**Seating dialog** (host): a list reorderable by dragging the grip or with up/down buttons; the table re-renders live while dragging, and `reorder_players` is sent.
+
+**Chat**: a drawer with daisyUI bubbles (yours on the right), name and local `HH:MM` per message (date added if not today), unread badge, `Enter` to send. Messages are rendered with `textContent`. `chat_history` fills it on connect; `chat` appends.
+
+**Deal animation**: when a new "dealt N cards each" log line arrives, card backs fly from the stack to each seat in deal order (about 80ms apart, capped at 2.5s overall). It is cosmetic, never delays state, and is skipped under `prefers-reduced-motion`.
+
+**Networking**: `{code, player_id, token}` is stored in `localStorage`. The page resumes automatically on load, and after any socket drop with exponential backoff from 1s to 15s and a "Reconnecting..." banner. **Home** keeps the saved session (so Resume works); close code 4401 means "This table is gone" (session cleared); 4403 means removed. A ping goes out every 25s. Render purely from the latest `state`; escape all player text with `textContent`.
+
+**CSS build**: `scripts/build_css.sh` runs the pinned Tailwind standalone CLI (input `static/tailwind/input.css`, output `static/css/app.css`, minified) with the daisyUI 5 plugin, light and dark themes. Felt, wood and the selected-card glow are plain CSS in `input.css`.
 
 ---
 
@@ -391,3 +390,21 @@ Assumptions made for v1 (change them in this file if wrong):
 - Rooms disappear on server restart.
 
 Later ideas, in rough order: score keeping, optional room password, saved state (SQLite or DynamoDB), a chat box, drag and drop, multiple decks and jokers, game-specific modes, and multi-instance support (this would need shared state such as Redis).
+
+
+---
+
+## 13. v1.1 manual browser checklist (owner to verify)
+
+Run `./scripts/build_css.sh` and `poetry run uvicorn app.main:app`, then use 3 windows (use private windows so each has its own `localStorage`) and a phone-sized viewport (about 390px wide) with 2, 4 and 8 players.
+
+1. **Layout**: you are always at the bottom; others run clockwise (left, top, right). Nameplates do not overlap badly at 8 players on 390px. The hand fits without scrolling, including 26 cards with 2 players.
+2. **Reconnect**: refresh a window and it returns to the same seat, hand order and host status. Close the tab, reopen, and use **Resume**. Stop and restart the server and confirm "This table is gone" returns to Home. Open the same player in two tabs and confirm `connected` stays green when one closes. Clear storage, then use **Join** with the old name and the **take my seat back** button.
+3. **Dealing**: host clicks a seat to highlight it; **Deal N each** hands cards out one at a time from that seat clockwise; nothing moves the highlight automatically. The animation plays and is skipped with reduced motion.
+4. **Tricks**: play cards, then **Collect trick** (to yourself), the host's **Collect trick for...**, and dragging the **Trick (N)** handle onto a seat (host: any seat, others: own seat only; an invalid drop snaps back). Won piles show `xN` and nobody sees contents. **Collect all** brings the won piles back and shuffles.
+5. **Selection**: tap to select and deselect; raised with a primary border and glow; `Enter` plays face up, `Escape` deselects; selection survives sorting and incoming updates.
+6. **Drag and drop (mouse and touch)**: reorder within the hand; hand to felt (face up or, with the toggle, face down); hand to the Face down zone; table card to hand (take); stack to hand (draw); arrow keys move a focused card.
+7. **Sort**: Suit and Rank buttons, a second click toggles descending, Ace high toggle; the order persists after a refresh.
+8. **Seating dialog**: drag the grip and use the arrows; all windows update.
+9. **Chat**: messages show on every window with name and local time, your own on the right, unread badge while closed, history on reconnect, rate-limit error after 5 quick messages.
+10. **Privacy**: no window ever shows another player's hand or face-down cards.
