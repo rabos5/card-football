@@ -57,14 +57,18 @@
         <button id="home-btn" class="btn btn-xs btn-ghost ml-auto">Home</button>
       </header>
 
-      <section id="arena" class="relative w-full aspect-square sm:aspect-[16/10]" aria-label="Card table">
-        <div class="rim absolute inset-[7%_3%] rounded-[50%] p-[2.2%]">
-          <div id="felt" data-drop="felt" class="felt w-full h-full rounded-[50%]"></div>
-        </div>
-        <div id="items" class="absolute inset-0"></div>
-        <div id="seats" class="absolute inset-0 pointer-events-none"></div>
-        <div id="facedown-zone" data-drop="facedown" class="hidden absolute left-1 bottom-1 z-40 rounded-box border-2 border-dashed border-white bg-black/50 text-white text-xs px-3 py-4">Face down</div>
-      </section>
+      <div class="flex flex-col sm:flex-row sm:items-start gap-2">
+        <aside id="stack-side" class="flex sm:flex-col items-center gap-2 sm:w-24 shrink-0" aria-label="Draw stack"></aside>
+        <section id="arena" class="relative flex-1 w-full aspect-square sm:aspect-[16/10]" aria-label="Card table">
+          <div class="rim absolute inset-[7%_3%] rounded-[50%] p-[2.2%]">
+            <div id="felt" data-drop="felt" class="felt w-full h-full rounded-[50%]"></div>
+          </div>
+          <div id="items" class="absolute inset-0"></div>
+          <div id="seats" class="absolute inset-0 pointer-events-none"></div>
+          <div id="facedown-zone" data-drop="facedown" class="hidden absolute left-1 bottom-1 z-40 rounded-box border-2 border-dashed border-white bg-black/50 text-white text-xs px-3 py-4">Face down</div>
+        </section>
+
+      </div>
 
       <section id="hand-zone" data-drop="hand" class="rounded-box bg-base-100/90 p-2 shadow" aria-label="Your hand">
         <div class="flex flex-wrap items-center gap-2 min-h-8 mb-1" id="hand-bar">

@@ -106,26 +106,28 @@ export function renderSeats() {
   for (const id of seatOrder()) seats.append(seatNode(byId.get(id), positions[id]));
 }
 
+// ---------- the draw stack (beside the table, not on it) ----------
+export function renderStack() {
+  const side = $("stack-side");
+  side.replaceChildren();
+  const count = ui.state.stack_count;
+  if (count > 0) {
+    const stack = cardBack({ label: `Stack, ${count} cards. Activate to draw.` });
+    stack.style.boxShadow = "2px 2px 0 #fff8, 4px 4px 0 #fff6";
+    stack.onclick = () => !ui.justDragged && send({ type: "draw" });
+    makeDraggable(stack, { kind: "stack" });
+    side.append(stack);
+  } else {
+    side.append(el("div", "hand-placeholder h-[62px] w-11 sm:h-20 sm:w-14"));
+  }
+  side.append(el("span", "text-xs font-semibold", `Stack: ${count}`));
+}
+
 // ---------- centre of the table ----------
 export function renderItems() {
   const items = $("items");
   items.replaceChildren();
   const positions = seatPositions();
-
-  // The stack
-  const stackWrap = el("div", "absolute z-10 flex flex-col items-center gap-0.5");
-  place(stackWrap, 40, CENTER.y);
-  if (ui.state.stack_count > 0) {
-    const stack = cardBack({ label: `Stack, ${ui.state.stack_count} cards. Activate to draw.` });
-    stack.style.boxShadow = "2px 2px 0 #fff8, 4px 4px 0 #fff6";
-    stack.onclick = () => !ui.justDragged && send({ type: "draw" });
-    makeDraggable(stack, { kind: "stack" });
-    stackWrap.append(stack);
-  } else {
-    stackWrap.append(el("div", "hand-placeholder h-[62px] w-11 sm:h-20 sm:w-14 text-white"));
-  }
-  stackWrap.append(el("span", "text-xs text-white drop-shadow", `Stack ${ui.state.stack_count}`));
-  items.append(stackWrap);
 
   // Played cards, toward their owner's side, rotated a little (stable per slot)
   ui.state.table.forEach((entry, index) => {
@@ -159,7 +161,7 @@ export function renderItems() {
     handle.type = "button";
     handle.textContent = `⠿ Trick (${ui.state.table.length})`;
     handle.setAttribute("aria-label", `Trick, ${ui.state.table.length} cards. Drag onto a player to give them the trick.`);
-    place(handle, 60, CENTER.y);
+    place(handle, 50, CENTER.y);
     makeDraggable(handle, { kind: "trick" });
     items.append(handle);
   }
@@ -308,7 +310,7 @@ function animateDeal(perPlayer) {
   const order = ui.state.players.map((p) => p.id);
   const start = Math.max(order.indexOf(ui.state.next_player_id), 0);
   const rotation = [...order.slice(start), ...order.slice(0, start)];
-  const from = $("items").firstChild?.getBoundingClientRect();
+  const from = $("stack-side").firstChild?.getBoundingClientRect();
   if (!from) return;
   const total = perPlayer * rotation.length;
   const step = Math.min(80, 2500 / total);
@@ -358,6 +360,7 @@ export function render() {
   }
   renderHeader();
   renderSeats();
+  renderStack();
   renderItems();
   renderHand();
   renderControls();
