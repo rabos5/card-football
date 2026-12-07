@@ -1,4 +1,9 @@
-"""Per-player view of a room; hides private information."""
+"""Per-player view of a room; hides private information.
+
+Never included: tokens, other players' hands, the stack's contents, won pile
+contents (counts only), face-down table cards of other players, or chat
+(chat travels in its own messages).
+"""
 
 import copy
 
@@ -15,9 +20,21 @@ def _table_entry(entry: dict, viewer_id: str) -> dict:
     }
 
 
+def _player_entry(room: dict, player_id: str, seat: int) -> dict:
+    player = room["players"][player_id]
+    return {
+        "id": player_id,
+        "name": player["name"],
+        "seat": seat,
+        "connected": player["connected"],
+        "hand_count": len(player["hand"]),
+        "won_tricks": len(player["won"]),
+        "won_cards": sum(len(trick) for trick in player["won"]),
+        "is_host": room["host_id"] == player_id,
+    }
+
+
 def view_for(room: dict, player_id: str) -> dict:
-    """What `player_id` is allowed to see. Never includes tokens, other hands
-    or the stack contents."""
     me = room["players"][player_id]
     return {
         "code": room["code"],
@@ -30,17 +47,12 @@ def view_for(room: dict, player_id: str) -> dict:
             "hand": list(me["hand"]),
         },
         "players": [
-            {
-                "id": p["id"],
-                "name": p["name"],
-                "connected": p["connected"],
-                "hand_count": len(p["hand"]),
-                "is_host": room["host_id"] == p["id"],
-            }
-            for p in room["players"].values()
+            _player_entry(room, pid, seat)
+            for seat, pid in enumerate(room["seat_order"])
         ],
+        "next_player_id": room["next_player_id"],
         "stack_count": len(room["stack"]),
         "table": [_table_entry(e, player_id) for e in room["table"]],
         "log": copy.deepcopy(room["log"]),
-        "limits": {"max_per_player": 52 // len(room["players"])},
+        "limits": {"max_per_player": len(room["stack"]) // len(room["players"])},
     }

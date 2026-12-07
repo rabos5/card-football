@@ -7,8 +7,14 @@ from app import schemas
     "message",
     [
         {"type": "deal", "per_player": 5},
-        {"type": "collect"},
+        {"type": "collect_all"},
         {"type": "shuffle_stack"},
+        {"type": "set_next_player", "player_id": "p_ab12"},
+        {"type": "reorder_players", "order": ["p_a", "p_b"]},
+        {"type": "reorder_hand", "order": ["AS", "10H"]},
+        {"type": "collect_trick"},
+        {"type": "collect_trick", "to": "p_ab12"},
+        {"type": "chat", "text": "hello"},
         {"type": "draw"},
         {"type": "play", "card": "10H", "face_up": True},
         {"type": "take", "slot": 3},
@@ -26,6 +32,22 @@ def test_valid_messages(message: dict) -> None:
 @pytest.mark.parametrize(
     "message",
     [
+        {"type": "collect"},
+        {"type": "sort_hand"},
+        {"type": "sort_hand", "by": "color"},
+        {"type": "sort_hand", "by": "suit", "descending": "yes"},
+        {"type": "reorder_hand", "order": ["AS", "ZZ"]},
+        {"type": "reorder_hand", "order": "AS"},
+        {"type": "reorder_hand"},
+        {"type": "reorder_players", "order": [1, 2]},
+        {"type": "set_next_player"},
+        {"type": "collect_trick", "to": ""},
+        {"type": "collect_trick", "to": 5},
+        {"type": "chat"},
+        {"type": "chat", "text": ""},
+        {"type": "chat", "text": "   "},
+        {"type": "chat", "text": "x" * 501},
+        {"type": "chat", "text": 5},
         {},
         {"type": "nope"},
         {"type": 5},
@@ -63,3 +85,23 @@ def test_name_body_trims_and_validates() -> None:
         schemas.validate_name_body({"name": "Ana", "extra": 1})
     with pytest.raises(ValueError):
         schemas.validate_name_body({"name": 5})
+
+
+def test_sort_hand_defaults() -> None:
+    clean = schemas.validate_message({"type": "sort_hand", "by": "rank"})
+    assert clean == {
+        "type": "sort_hand",
+        "by": "rank",
+        "descending": False,
+        "ace_high": True,
+    }
+    full = {"type": "sort_hand", "by": "suit", "descending": True, "ace_high": False}
+    assert schemas.validate_message(full) == full
+
+
+def test_chat_text_is_trimmed_and_limit_is_500() -> None:
+    assert schemas.validate_message({"type": "chat", "text": "  hi  "})["text"] == "hi"
+    assert (
+        len(schemas.validate_message({"type": "chat", "text": "x" * 500})["text"])
+        == 500
+    )

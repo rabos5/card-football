@@ -76,17 +76,36 @@ async def join_room(code: str, request: Request) -> JSONResponse:
     except ValueError as err:
         return error_response(str(err), 400)
     try:
-        # Join under the room lock so two joins cannot race past the limit.
+        # Under the room lock so two joins cannot race past the limit.
         async with rooms.lock_for(code):
             joined = rooms.join_room(code, name, time.time())
     except KeyError:
         return error_response("Table not found", 404)
     except ValueError as err:
-        status = 409 if str(err) == rooms.FULL_MESSAGE else 400
-        return error_response(str(err), status)
-    room = rooms.get_room(joined["code"])
-    await connections.broadcast_state(room)
+        return error_response(str(err), rooms.status_for(str(err)))
+    await connections.broadcast_state(rooms.get_room(joined["code"]))
     return JSONResponse(joined)
+
+
+@app.post("/api/rooms/{code}/reclaim")
+async def reclaim_seat(code: str, request: Request) -> JSONResponse:
+    """Take over a disconnected player's seat by name (new token issued).
+
+    Trade-off: anyone with the room code who knows a disconnected player's
+    name can take the seat. The host can remove them.
+    """
+    try:
+        name = await read_name(request)
+    except ValueError as err:
+        return error_response(str(err), 400)
+    try:
+        async with rooms.lock_for(code):
+            claimed = rooms.reclaim_room(code, name, time.time())
+    except KeyError:
+        return error_response("Table not found", 404)
+    except ValueError as err:
+        return error_response(str(err), rooms.status_for(str(err)))
+    return JSONResponse(claimed)
 
 
 def parse_message(text: str) -> dict:
@@ -121,17 +140,21 @@ async def handle_frame(
         return False
     try:
         message = schemas.validate_message(parse_message(text))
-        quiet = message["type"] in handlers.QUIET_TYPES
+        kind = message["type"]
+        now = time.time()
 
         async def announce(room: dict) -> None:
-            if not quiet:
+            if kind == "chat":
+                payload = {"type": "chat", "message": room["chat"][-1]}
+                await connections.broadcast(room["code"], payload)
+            elif kind not in handlers.QUIET_TYPES:
                 await connections.broadcast_state(room)
                 await connections.close_removed(room)
 
         await rooms.run_locked(
             code,
-            lambda room: handlers.HANDLERS[message["type"]](room, player_id, message),
-            time.time(),
+            lambda room: handlers.HANDLERS[kind](room, player_id, message, now),
+            now,
             on_change=announce,
         )
     except ValueError as err:
@@ -152,10 +175,12 @@ async def ws_endpoint(websocket: WebSocket, code: str) -> None:
     if player_id is None:
         await websocket.close(code=4401)
         return
-    old = connections.register(code, player_id, websocket)
-    if old is not None:
-        await connections.close_quietly(old, 4000)
-    await mark_connected(code, player_id, True)
+    connections.register(code, player_id, websocket)
+    await mark_connected(code, player_id, True)  # broadcasts state to everyone
+    room = rooms.get_room(code)
+    if room is not None:
+        history = {"type": "chat_history", "messages": room["chat"]}
+        await connections.send_json(websocket, history)
     try:
         while True:
             text = await websocket.receive_text()
@@ -164,7 +189,7 @@ async def ws_endpoint(websocket: WebSocket, code: str) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        if connections.unregister(code, player_id, websocket):
+        if connections.unregister(code, player_id, websocket) == 0:
             await mark_connected(code, player_id, False)
 
 

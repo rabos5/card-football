@@ -9,8 +9,8 @@ def clean_registry() -> None:
     rooms.reset()
 
 
-def run(room: dict, actor: str, **message: object) -> dict:
-    return handlers.dispatch(room, actor, message)
+def run(room: dict, actor: str, now: float = 1.0, **message: object) -> dict:
+    return handlers.dispatch(room, actor, message, now)
 
 
 def test_whole_hand_through_handlers() -> None:
@@ -28,15 +28,27 @@ def test_whole_hand_through_handlers() -> None:
     room = run(room, a, type="play", card=card, face_up=False)
     room = run(room, a, type="flip", slot=1)
     room = run(room, h, type="take", slot=1)
+    assert room["table"] == []
     mine = room["players"][h]["hand"][0]
     room = run(room, h, type="pass_card", card=mine, to=a)
     room = run(room, h, type="shuffle_stack")
+    room = run(room, h, type="set_next_player", player_id=a)
+    room = run(room, h, type="reorder_players", order=[a, h])
+    room = run(room, a, type="sort_hand", by="rank", descending=True)
+    room = run(room, a, type="reorder_hand", order=room["players"][a]["hand"][::-1])
+    top = room["players"][a]["hand"][0]
+    room = run(room, a, type="play", card=top, face_up=True)
+    room = run(room, a, type="collect_trick")
+    assert room["players"][a]["won"] == [[top]]
+    room = run(room, a, type="chat", text="gg")
+    assert room["chat"][-1]["text"] == "gg" and room["chat"][-1]["ts"] == 1.0
     room = run(room, h, type="make_host", player_id=a)
     room = run(room, a, type="kick", player_id=h)
     assert h not in room["players"]
-    room = run(room, a, type="collect")
+    room = run(room, a, type="collect_all")
     assert_valid_room(room)
     assert len(room["stack"]) == 52
+    assert room["players"][a]["won"] == []
 
 
 def test_ping_changes_nothing() -> None:

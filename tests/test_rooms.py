@@ -67,6 +67,42 @@ def test_room_cap() -> None:
         rooms.create_room("A", 1.0)
 
 
+def test_reclaim_disconnected_seat_gets_new_token_and_old_one_dies() -> None:
+    created = rooms.create_room("Ryan", 1.0)
+    joined = rooms.join_room(created["code"], "Ana", 2.0)
+    room = rooms.get_room(created["code"])
+    room["players"][joined["player_id"]]["connected"] = False
+    room["players"][joined["player_id"]]["hand"] = ["AS", "2S"]
+    claimed = rooms.reclaim_room(created["code"].lower(), "  aNa ", 3.0)
+    assert claimed["player_id"] == joined["player_id"]
+    assert claimed["token"] != joined["token"]
+    room = rooms.get_room(created["code"])
+    assert rooms.player_for_token(room, joined["token"]) is None
+    assert rooms.player_for_token(room, claimed["token"]) == joined["player_id"]
+    assert room["players"][joined["player_id"]]["hand"] == ["AS", "2S"]
+    assert room["seat_order"] == [created["player_id"], joined["player_id"]]
+
+
+def test_reclaim_connected_player_rejected_unknown_name_and_room() -> None:
+    created = rooms.create_room("Ryan", 1.0)
+    with pytest.raises(ValueError) as info:
+        rooms.reclaim_room(created["code"], "ryan", 2.0)
+    assert str(info.value) == rooms.PLAYER_CONNECTED_MESSAGE
+    with pytest.raises(ValueError) as info:
+        rooms.reclaim_room(created["code"], "Nobody", 2.0)
+    assert str(info.value) == rooms.NO_SUCH_PLAYER_MESSAGE
+    with pytest.raises(KeyError):
+        rooms.reclaim_room("NOPE23", "Ryan", 2.0)
+
+
+def test_error_status_mapping() -> None:
+    assert rooms.status_for(rooms.FULL_MESSAGE) == 409
+    assert rooms.status_for(rooms.PLAYER_CONNECTED_MESSAGE) == 409
+    assert rooms.status_for("That name is already taken in this room") == 409
+    assert rooms.status_for(rooms.NO_SUCH_PLAYER_MESSAGE) == 404
+    assert rooms.status_for("Name must be 1-20 characters") == 400
+
+
 def test_token_lookup() -> None:
     created = rooms.create_room("Ryan", 1.0)
     room = rooms.get_room(created["code"])

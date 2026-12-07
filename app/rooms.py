@@ -11,6 +11,21 @@ from collections.abc import Awaitable, Callable
 from app import config, game
 
 FULL_MESSAGE = "This table is full"
+PLAYER_CONNECTED_MESSAGE = "That player is currently connected"
+NO_SUCH_PLAYER_MESSAGE = "No player with that name at this table"
+
+# HTTP status for known ValueError messages; anything else is a 400.
+_STATUS_BY_MESSAGE: dict[str, int] = {
+    FULL_MESSAGE: 409,
+    game.NAME_TAKEN_MESSAGE: 409,
+    PLAYER_CONNECTED_MESSAGE: 409,
+    NO_SUCH_PLAYER_MESSAGE: 404,
+}
+
+
+def status_for(message: str) -> int:
+    return _STATUS_BY_MESSAGE.get(message, 400)
+
 
 _ROOMS: dict[str, dict] = {}
 _LOCKS: dict[str, asyncio.Lock] = {}
@@ -87,6 +102,29 @@ def join_room(code: str, name: str, now: float) -> dict:
         room, player_id, name, token, config.MAX_PLAYERS, now
     )
     return {"code": code, "player_id": player_id, "token": token}
+
+
+def reclaim_room(code: str, name: str, now: float) -> dict:
+    """Take over the seat of a currently disconnected player, by name.
+
+    Issues a new token and invalidates the old one. KeyError if the room is
+    missing; ValueError if no such player or the player is connected.
+    """
+    code = normalize_code(code)
+    room = _ROOMS.get(code)
+    if room is None:
+        raise KeyError(code)
+    wanted = name.strip().lower()
+    found = next(
+        (p for p in room["players"].values() if p["name"].lower() == wanted), None
+    )
+    if found is None:
+        raise ValueError(NO_SUCH_PLAYER_MESSAGE)
+    if found["connected"]:
+        raise ValueError(PLAYER_CONNECTED_MESSAGE)
+    token = secrets.token_urlsafe(16)
+    _ROOMS[code] = {**game.set_token(room, found["id"], token), "last_active": now}
+    return {"code": code, "player_id": found["id"], "token": token}
 
 
 def player_for_token(room: dict, token: str) -> str | None:

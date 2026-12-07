@@ -1,18 +1,22 @@
 """Pure functions that transform a room dict.
 
 Every action takes a room and returns a new room, or raises ValueError.
-Inputs are never mutated.
+Inputs are never mutated. The top of the stack is index -1.
 """
 
 import copy
 from collections.abc import Callable
 
-from app import cards
+from app import cards, config
 from app.config import LOG_KEEP, MAX_PLAYERS
 
 NAME_MAX = 20
+NAME_TAKEN_MESSAGE = "That name is already taken in this room"
 
 ShuffleFn = Callable[[list[str]], None]
+
+
+# ---------- helpers ----------
 
 
 def _log(room: dict, text: str) -> None:
@@ -49,7 +53,7 @@ def _clean_name(room: dict, name: str) -> str:
         raise ValueError(f"Name must be 1-{NAME_MAX} characters")
     taken = {p["name"].lower() for p in room["players"].values()}
     if cleaned.lower() in taken:
-        raise ValueError("That name is already taken in this room")
+        raise ValueError(NAME_TAKEN_MESSAGE)
     return cleaned
 
 
@@ -60,10 +64,27 @@ def _make_player(player_id: str, name: str, token: str) -> dict:
         "token": token,
         "connected": True,
         "hand": [],
+        "won": [],  # list of tricks; each trick is a list of card ids
+        "chat_times": [],  # recent chat timestamps (rate limiting), never in views
     }
 
 
-def new_room(code: str, host_id: str, host_name: str, token: str, now: float) -> dict:
+def _require_permutation(given: list[str], current: list[str], what: str) -> None:
+    if len(given) != len(current) or sorted(given) != sorted(current):
+        raise ValueError(f"Order must include each {what} exactly once")
+
+
+# ---------- room and players ----------
+
+
+def new_room(
+    code: str,
+    host_id: str,
+    host_name: str,
+    token: str,
+    now: float,
+    shuffle_fn: ShuffleFn = cards.system_shuffle,
+) -> dict:
     room = {
         "code": code,
         "created_at": now,
@@ -71,16 +92,19 @@ def new_room(code: str, host_id: str, host_name: str, token: str, now: float) ->
         "host_id": host_id,
         "phase": "lobby",
         "players": {},
-        "stack": cards.make_deck(),
+        "seat_order": [host_id],
+        "next_player_id": host_id,
+        "stack": cards.shuffle(cards.make_deck(), shuffle_fn),
         "table": [],
         "next_slot": 1,
         "log": [],
         "next_seq": 1,
+        "chat": [],
+        "next_chat_seq": 1,
     }
-    room["players"][host_id] = _make_player(
-        host_id, _clean_name(room, host_name), token
-    )
-    _log(room, f"{room['players'][host_id]['name']} created the table")
+    name = _clean_name(room, host_name)
+    room["players"][host_id] = _make_player(host_id, name, token)
+    _log(room, f"{name} created the table")
     return room
 
 
@@ -97,6 +121,7 @@ def add_player(
     new = copy.deepcopy(room)
     cleaned = _clean_name(new, name)
     new["players"][player_id] = _make_player(player_id, cleaned, token)
+    new["seat_order"].append(player_id)
     if now is not None:
         new["last_active"] = now
     _log(new, f"{cleaned} joined")
@@ -110,45 +135,64 @@ def set_connected(room: dict, player_id: str, connected: bool) -> dict:
     return new
 
 
-def _collect_all(room: dict) -> None:
-    """Move every card from hands and table into the stack (in place)."""
-    for player in room["players"].values():
-        room["stack"].extend(player["hand"])
-        player["hand"] = []
-    room["stack"].extend(entry["card"] for entry in room["table"])
-    room["table"] = []
-
-
-def deal(
-    room: dict,
-    player_id: str,
-    per_player: int,
-    shuffle_fn: ShuffleFn = cards.system_shuffle,
-) -> dict:
-    _require_host(room, player_id)
-    count = len(room["players"])
-    limit = 52 // count
-    if not 1 <= per_player <= limit:
-        raise ValueError(f"Deal between 1 and {limit} cards each")
+def set_token(room: dict, player_id: str, token: str) -> dict:
+    """Replace a player's token (reclaim); the old token stops working."""
+    _require_player(room, player_id)
     new = copy.deepcopy(room)
-    _collect_all(new)
-    new["stack"] = cards.shuffle(new["stack"], shuffle_fn)
-    players = list(new["players"].values())
-    for _ in range(per_player):
-        for player in players:
-            player["hand"].append(new["stack"].pop(0))
-    new["phase"] = "playing"
-    _log(new, f"{_name(new, player_id)} dealt {per_player} cards each")
+    new["players"][player_id]["token"] = token
     return new
 
 
-def collect(room: dict, player_id: str) -> dict:
+def make_host(room: dict, player_id: str, target_id: str) -> dict:
     _require_host(room, player_id)
+    _require_player(room, target_id)
     new = copy.deepcopy(room)
-    _collect_all(new)
-    new["phase"] = "lobby"
-    _log(new, f"{_name(new, player_id)} collected all cards")
+    new["host_id"] = target_id
+    _log(new, f"{_name(new, target_id)} is now the host")
     return new
+
+
+def set_next_player(room: dict, player_id: str, target_id: str) -> dict:
+    """Host highlights who deals first. The only way the highlight moves."""
+    _require_host(room, player_id)
+    _require_player(room, target_id)
+    new = copy.deepcopy(room)
+    new["next_player_id"] = target_id
+    _log(new, f"{_name(new, target_id)} is next")
+    return new
+
+
+def reorder_players(room: dict, player_id: str, order: list[str]) -> dict:
+    _require_host(room, player_id)
+    _require_permutation(order, room["seat_order"], "player")
+    new = copy.deepcopy(room)
+    new["seat_order"] = list(order)
+    _log(new, f"{_name(new, player_id)} changed the seating")
+    return new
+
+
+def remove_player(room: dict, player_id: str, target_id: str) -> dict:
+    """Host removes (kicks) a player; hand, table cards and won piles go back
+    to the stack."""
+    _require_host(room, player_id)
+    if target_id == player_id:
+        raise ValueError("You cannot remove yourself")
+    _require_player(room, target_id)
+    new = copy.deepcopy(room)
+    target = new["players"].pop(target_id)
+    new["stack"].extend(target["hand"])
+    for trick in target["won"]:
+        new["stack"].extend(trick)
+    new["stack"].extend(e["card"] for e in new["table"] if e["owner"] == target_id)
+    new["table"] = [e for e in new["table"] if e["owner"] != target_id]
+    new["seat_order"].remove(target_id)
+    if new["next_player_id"] == target_id:
+        new["next_player_id"] = new["seat_order"][0]
+    _log(new, f"{_name(new, player_id)} removed {target['name']}")
+    return new
+
+
+# ---------- stack actions ----------
 
 
 def shuffle_stack(
@@ -161,6 +205,51 @@ def shuffle_stack(
     return new
 
 
+def _rotation(room: dict) -> list[str]:
+    """Seat order starting at the highlighted player."""
+    order = room["seat_order"]
+    start = order.index(room["next_player_id"])
+    return order[start:] + order[:start]
+
+
+def deal(room: dict, player_id: str, per_player: int) -> dict:
+    """Deal like a dealer: one card at a time from the top of the stack,
+    clockwise from the highlighted player, until everyone has `per_player`
+    more cards. Existing hands, the table and the order of the stack are kept."""
+    _require_host(room, player_id)
+    rotation = _rotation(room)
+    limit = len(room["stack"]) // len(rotation)
+    if not 1 <= per_player <= limit:
+        raise ValueError(f"Deal between 1 and {limit} cards each")
+    new = copy.deepcopy(room)
+    for _ in range(per_player):
+        for pid in rotation:
+            new["players"][pid]["hand"].append(new["stack"].pop())
+    new["phase"] = "playing"
+    _log(new, f"{_name(new, player_id)} dealt {per_player} cards each")
+    return new
+
+
+def collect_all(
+    room: dict, player_id: str, shuffle_fn: ShuffleFn = cards.system_shuffle
+) -> dict:
+    """Gather every card (hands, table, won piles) into one shuffled stack."""
+    _require_host(room, player_id)
+    new = copy.deepcopy(room)
+    for player in new["players"].values():
+        new["stack"].extend(player["hand"])
+        player["hand"] = []
+        for trick in player["won"]:
+            new["stack"].extend(trick)
+        player["won"] = []
+    new["stack"].extend(e["card"] for e in new["table"])
+    new["table"] = []
+    new["stack"] = cards.shuffle(new["stack"], shuffle_fn)
+    new["phase"] = "lobby"
+    _log(new, f"{_name(new, player_id)} collected all cards")
+    return new
+
+
 def draw(room: dict, player_id: str) -> dict:
     _require_player(room, player_id)
     if not room["stack"]:
@@ -169,6 +258,9 @@ def draw(room: dict, player_id: str) -> dict:
     new["players"][player_id]["hand"].append(new["stack"].pop())
     _log(new, f"{_name(new, player_id)} drew a card")
     return new
+
+
+# ---------- table actions ----------
 
 
 def _require_in_hand(room: dict, player_id: str, card: str) -> None:
@@ -237,10 +329,30 @@ def flip(room: dict, player_id: str, slot: int) -> dict:
     return new
 
 
+def collect_trick(room: dict, player_id: str, to: str | None = None) -> dict:
+    """Move the table into one new face-down trick in `to`'s won pile.
+    Anyone may collect for themselves; only the host may name someone else."""
+    _require_player(room, player_id)
+    target = to or player_id
+    if target != player_id:
+        _require_host(room, player_id)
+        _require_player(room, target)
+    if not room["table"]:
+        raise ValueError("There are no cards on the table")
+    new = copy.deepcopy(room)
+    new["players"][target]["won"].append([e["card"] for e in new["table"]])
+    new["table"] = []
+    who = _name(new, player_id)
+    if target == player_id:
+        _log(new, f"{who} collected a trick")
+    else:
+        _log(new, f"{who} gave a trick to {_name(new, target)}")
+    return new
+
+
 def pass_card(room: dict, player_id: str, card: str, to: str) -> dict:
     _require_in_hand(room, player_id, card)
-    if to not in room["players"]:
-        raise ValueError("Unknown player")
+    _require_player(room, to)
     if to == player_id:
         raise ValueError("You cannot pass a card to yourself")
     new = copy.deepcopy(room)
@@ -250,28 +362,55 @@ def pass_card(room: dict, player_id: str, card: str, to: str) -> dict:
     return new
 
 
-def remove_player(room: dict, player_id: str, target_id: str) -> dict:
-    """Host removes (kicks) a player; their cards return to the stack."""
-    _require_host(room, player_id)
-    if target_id == player_id:
-        raise ValueError("You cannot remove yourself")
-    if target_id not in room["players"]:
-        raise ValueError("Unknown player")
+# ---------- hand order ----------
+
+
+def reorder_hand(room: dict, player_id: str, order: list[str]) -> dict:
+    _require_player(room, player_id)
+    _require_permutation(order, room["players"][player_id]["hand"], "card")
     new = copy.deepcopy(room)
-    target = new["players"].pop(target_id)
-    new["stack"].extend(target["hand"])
-    mine = [e for e in new["table"] if e["owner"] == target_id]
-    new["stack"].extend(e["card"] for e in mine)
-    new["table"] = [e for e in new["table"] if e["owner"] != target_id]
-    _log(new, f"{_name(new, player_id)} removed {target['name']}")
+    new["players"][player_id]["hand"] = list(order)
     return new
 
 
-def make_host(room: dict, player_id: str, target_id: str) -> dict:
-    _require_host(room, player_id)
-    if target_id not in room["players"]:
-        raise ValueError("Unknown player")
+def sort_hand(
+    room: dict,
+    player_id: str,
+    by: str,
+    descending: bool = False,
+    ace_high: bool = True,
+) -> dict:
+    _require_player(room, player_id)
     new = copy.deepcopy(room)
-    new["host_id"] = target_id
-    _log(new, f"{_name(new, target_id)} is now the host")
+    hand = new["players"][player_id]["hand"]
+    new["players"][player_id]["hand"] = cards.sort_hand(hand, by, descending, ace_high)
+    return new
+
+
+# ---------- chat ----------
+
+
+def add_chat(room: dict, player_id: str, text: str, now: float) -> dict:
+    """Append a chat message (kept apart from the log). `now` is injected."""
+    _require_player(room, player_id)
+    cleaned = text.strip()
+    if not 1 <= len(cleaned) <= config.CHAT_MAX_CHARS:
+        raise ValueError(f"Messages must be 1-{config.CHAT_MAX_CHARS} characters")
+    new = copy.deepcopy(room)
+    player = new["players"][player_id]
+    recent = [t for t in player["chat_times"] if now - t < config.CHAT_RATE_SECONDS]
+    if len(recent) >= config.CHAT_RATE_COUNT:
+        raise ValueError("You are sending messages too fast. Slow down a little.")
+    player["chat_times"] = recent + [now]
+    new["chat"].append(
+        {
+            "seq": new["next_chat_seq"],
+            "player_id": player_id,
+            "name": player["name"],
+            "text": cleaned,
+            "ts": now,
+        }
+    )
+    new["next_chat_seq"] += 1
+    del new["chat"][: -config.CHAT_KEEP]
     return new

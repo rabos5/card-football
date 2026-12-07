@@ -90,7 +90,7 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
 
 ---
 
-## 4. Data model (plain dicts)
+## 4. Data model (plain dicts) — updated for v1.1
 
 **Card id**: a string `RANK + SUIT`. Ranks `A 2 3 4 5 6 7 8 9 10 J Q K`, suits `S H D C`. Examples: `"AS"`, `"10H"`, `"KD"`. The deck is 52 unique ids.
 
@@ -101,107 +101,138 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
     "created_at": 1760000000.0,  # epoch seconds, injected by caller
     "last_active": 1760000000.0,
     "host_id": "p_ab12",
-    "phase": "lobby" | "playing",  # "lobby" = all cards in the stack, nothing dealt
-    "players": {  # keyed by player id; dict preserves seat order
+    "phase": "lobby" | "playing",  # "lobby" until the first deal and after collect_all
+    "players": {  # keyed by player id
         "p_ab12": {
             "id": "p_ab12",
             "name": "Ryan",
             "token": "...",
             "connected": True,
-            "hand": ["AS", "10H"],
-        },
+            "hand": ["AS", "10H"],  # order is meaningful and persisted
+            "won": [
+                ["KD", "2C"],
+                ["9S"],
+            ],  # tricks won; each trick is a list of card ids
+            "chat_times": [1760000001.0],
+        },  # recent chat timestamps (rate limit), never in views
     },
-    "stack": ["..."],  # face-down draw pile; index -1 is the top
-    "table": [  # cards played to the table
-        {"slot": 1, "card": "KD", "owner": "p_ab12", "face_up": True},
-    ],
+    "seat_order": ["p_ab12", "..."],  # clockwise play order; new players are appended
+    "next_player_id": "p_ab12",  # highlighted "deals first" player; defaults to the host
+    "stack": ["..."],  # face-down pile; index -1 is the top. New rooms start shuffled.
+    "table": [{"slot": 1, "card": "KD", "owner": "p_ab12", "face_up": True}],
     "next_slot": 2,
-    "log": [{"seq": 1, "text": "Ryan dealt 5 cards each"}],  # keep the last 50
+    "log": [{"seq": 1, "text": "Ryan dealt 5 cards each"}],  # last 50
     "next_seq": 2,
+    "chat": [
+        {
+            "seq": 1,
+            "player_id": "p_ab12",
+            "name": "Ryan",
+            "text": "hi",
+            "ts": 1760000002.0,
+        }
+    ],  # last 200
+    "next_chat_seq": 2,
 }
 ```
 
-**New room**: `phase = "lobby"`, `stack` = the full 52-card deck in a fixed order, `table` empty, one player (the host).
-
-**Per-player view** (what the server sends; produced by `views.py`)
+**Per-player view** (`views.view_for`; sent as `{"type": "state", "state": view}`)
 ```python
 {
     "code": "K7QM2X",
     "phase": "playing",
     "max_players": 8,
     "you": {"id": "p_ab12", "name": "Ryan", "is_host": True, "hand": ["AS", "10H"]},
-    "players": [
+    "players": [  # in seat order
         {
             "id": "p_ab12",
             "name": "Ryan",
+            "seat": 0,
             "connected": True,
             "hand_count": 5,
+            "won_tricks": 2,
+            "won_cards": 6,
             "is_host": True,
         }
     ],
+    "next_player_id": "p_ab12",
     "stack_count": 12,  # never the contents
     "table": [{"slot": 1, "owner": "p_ab12", "face_up": True, "card": "KD"}],
     "log": [...],
-    "limits": {"max_per_player": 6},  # 52 // number of players
+    "limits": {"max_per_player": 4},  # stack size // number of players
 }
 ```
-Table entries with `face_up: False` include `"card"` only when the viewer is the owner. For everyone else `"card"` is `null`.
+- Face-down table cards include `"card"` only for their owner; for everyone else it is `null`.
+- Won piles are **counts only**, for everyone including the owner. Chat and tokens are never in the view.
 
-**Invariant (assert in tests after every action)**: the cards across all hands, the stack and the table are exactly the 52 unique cards, with no duplicates and none missing.
-
----
-
-## 5. Game rules and actions
-
-All state changes happen on the server. Each action validates the sender, mutates under the room's lock, appends a log line, then broadcasts a fresh per-player view to everyone in the room.
-
-| Action | Who | Behavior |
-|---|---|---|
-| `deal` `{per_player}` | host | Collect everything first, shuffle, deal round-robin so every player gets exactly `per_player` cards, and leave the rest as the face-down stack. Require `1 <= per_player <= 52 // player_count`. Set `phase = "playing"`. Can be used mid-hand to redeal. |
-| `collect` | host | Move every card from all hands and the table back into one stack and clear the table. Set `phase = "lobby"`. Order does not matter, because `deal` shuffles. |
-| `shuffle_stack` | host | Shuffle the cards currently in the stack only. |
-| `draw` | any player | Move the top card of the stack into the sender's hand. Error if the stack is empty. |
-| `play` `{card, face_up}` | any player | Move a card from the sender's hand to the table, with a new slot id. Face-down plays stay hidden from others. |
-| `take` `{slot}` | any player | Face-up table card: any player may take it into their hand. Face-down table card: only its owner may. |
-| `flip` `{slot}` | owner of the card | Toggle `face_up` on a table card. |
-| `pass_card` `{card, to}` | any player | Move a card from the sender's hand to another player's hand. The sender's and receiver's names go in the log, but not the card, unless the card is face-up elsewhere. |
-| `kick` `{player_id}` | host | Remove the player. Their hand returns to the stack. Their table cards go back to the stack too. Cannot kick yourself. |
-| `make_host` `{player_id}` | host | Transfer host rights. |
-| `ping` | any player | Keepalive. No state change and no broadcast. |
-
-**Joining and leaving**
-- Max 8 players per room. Joining is allowed in any phase. A late joiner starts with an empty hand until the host deals again.
-- Disconnecting does not remove a player. They keep their seat and cards and show as "disconnected".
-- Reconnecting uses the player token. The server replays the current view on connect.
-- Removing a player (kick) returns their cards to the stack, so the 52-card invariant holds.
-
-**Log lines** are short and neutral, for example "Sam drew a card", "Ana played a card face down", "Ryan dealt 5 cards each". Do not reveal hidden cards in the log.
-
-**Randomness**: use `random.SystemRandom().shuffle`, or accept an injectable shuffle function in `game.py` so tests can pass a deterministic one.
+**Invariant (asserted in tests after every action)**: hands + stack + table + every player's won piles are exactly the 52 unique cards, none duplicated or missing.
 
 ---
 
-## 6. API and protocol
+## 5. Game rules and actions — updated for v1.1
 
-**HTTP** (all bodies validated with Cerberus)
+All state changes happen on the server. Each action validates the sender, applies under the room's lock, appends a log line, and broadcasts a fresh per-player view. Host-only actions reject non-hosts with an error.
+
+**Host only**
+
+| Action | Behavior |
+|---|---|
+| `shuffle_stack` | Shuffle the cards currently in the stack. |
+| `deal` `{per_player}` | Deal like a dealer: one card at a time from the **top** of the stack, clockwise in `seat_order`, starting at `next_player_id`, until each player has received `per_player` cards. Needs `per_player >= 1` and `per_player * players <= stack size`. Does **not** collect or shuffle; players keep their cards; leftovers stay in the stack. Sets `phase = "playing"`. |
+| `set_next_player` `{player_id}` | Move the highlight. The **only** action that changes `next_player_id` (plus the kick fallback below). |
+| `collect_all` | Move every card from hands, table and won piles into the stack, shuffle it, `phase = "lobby"`. |
+| `reorder_players` `{order}` | Replace `seat_order`; `order` must be an exact permutation of the current players. |
+| `kick` `{player_id}` | Remove a player (not yourself). Their hand, table cards and won piles go back to the stack. If they were highlighted, the highlight falls back to the first seat. |
+| `make_host` `{player_id}` | Transfer host rights. |
+
+**Any player**
+
+| Action | Behavior |
+|---|---|
+| `draw` | Top card of the stack to the end of your hand. Error if the stack is empty. |
+| `play` `{card, face_up}` | Hand to table, new slot. |
+| `take` `{slot}` | Table card to the end of your hand. Face-down cards only by their owner. |
+| `flip` `{slot}` | Owner toggles `face_up`. |
+| `pass_card` `{card, to}` | Move a card to another player's hand (log omits the card). |
+| `reorder_hand` `{order}` | Exact permutation of your current hand; persisted on the server. |
+| `sort_hand` `{by: "suit"\|"rank", descending=false, ace_high=true}` | `cards.sort_hand`. Suit order is spades, hearts, clubs, diamonds; ranks ascend within a suit (and suits within a rank); `descending` reverses everything. New cards are appended, never auto-sorted. |
+| `collect_trick` `{to?}` | Move all table cards into one new trick in `to`'s won pile (default: yourself). Only the host may name someone else. Error if the table is empty. Log: "Ana collected a trick" / "Ryan gave a trick to Sam". |
+| `chat` `{text}` | 1-500 chars after trimming; stored in `room["chat"]` (last 200) with a server timestamp. At most 5 per 10 s per player. Not part of the state view. |
+| `ping` | Keepalive; no state change. |
+
+**Joining, leaving, reconnecting**
+- Max 8 players. Joining is allowed in any phase; a late joiner starts with an empty hand and the last seat.
+- Disconnecting never removes a player. `connected` is true while the player has at least one open socket (phone plus laptop is fine).
+- Reconnecting uses the token and keeps seat, hand order, table cards, won piles and host status.
+- **Reclaim** (`POST /api/rooms/{code}/reclaim {"name"}`): if the name matches a currently *disconnected* player, return that `player_id` with a **new** token (the old one stops working). Connected player: 409. Unknown name: 404. *Trade-off accepted:* anyone with the room code who knows a disconnected player's name can take the seat; the host can kick them.
+
+**Log lines** are short and neutral and never reveal hidden cards.
+
+**Randomness**: `random.SystemRandom().shuffle`, or an injectable shuffle function so tests are deterministic.
+
+---
+
+## 6. API and protocol — updated for v1.1
+
+**HTTP** (bodies validated with Cerberus)
 
 | Route | Body | Response |
 |---|---|---|
-| `POST /api/rooms` | `{"name": str}` | `{"code", "player_id", "token"}` |
-| `POST /api/rooms/{code}/join` | `{"name": str}` | `{"code", "player_id", "token"}` or 404 or 409 (room full) |
+| `POST /api/rooms` | `{"name"}` | `{"code", "player_id", "token"}` |
+| `POST /api/rooms/{code}/join` | `{"name"}` | credentials, or 404, or 409 (room full or name taken) |
+| `POST /api/rooms/{code}/reclaim` | `{"name"}` | credentials with a new token, or 404, or 409 (player connected) |
 | `GET /healthz` | none | `{"status": "ok"}` |
 
-Names: 1–20 characters after trimming, unique within the room (case-insensitive). Normalize room codes to uppercase.
+Names: 1-20 characters after trimming, unique within the room (case-insensitive). Room codes are normalized to uppercase.
 
 **WebSocket**: `GET /ws/{code}?token=...`
-- Reject (close code 4401) if the room or token is invalid.
-- On connect: mark the player connected, send `{"type": "state", "state": <view>}`, and broadcast to the others.
-- Client to server: `{"type": "<action>", ...fields}` as in section 5.
-- Server to client: `{"type": "state", "state": <view>}` after every change, and `{"type": "error", "message": "..."}` to the sender only for invalid actions.
-- On disconnect: mark the player disconnected and broadcast.
-- Cap incoming message size (for example 2 KB) and ignore or close on malformed JSON.
+- Invalid room or token: close code 4401. A removed (kicked) player's sockets are closed with 4403.
+- On connect: mark connected, send `state`, then `chat_history`, and broadcast state to the others.
+- **Client to server**: `{"type": "<action>", ...}` as in section 5.
+- **Server to client**: `{"type": "state", "state": view}` after every change; `{"type": "chat_history", "messages": [...]}` on connect; `{"type": "chat", "message": {...}}` per new chat message (to everyone in the room); `{"type": "error", "message": "..."}` to the sender only.
+- Incoming frames are capped at 4096 bytes (chat can reach 500 multi-byte characters); oversize closes with 1009; malformed JSON gets an error.
 
-**Dispatch**: `handlers.py` holds a dict `{"deal": handle_deal, ...}`. Each handler takes `(room, player_id, message)` and returns a new room or raises `ValueError`. Each message type has a Cerberus schema in `schemas.py`. Unknown types return an error.
+**Dispatch**: `handlers.HANDLERS` maps message type to `handler(room, player_id, message, now)`, which returns a new room or raises `ValueError`. Every type has a Cerberus schema (`allow_unknown=False`) in `schemas.py`. Unknown types return an error. The removed v1 `collect` action is rejected.
 
 ---
 
@@ -338,7 +369,7 @@ Target design:
 
 ---
 
-## 11. Definition of done for v1
+## 11. Definition of done for v1 (and v1.1)
 
 - [x] Phase 0: scaffold, health check, tooling passes
 - [x] Phase 1: game logic and invariant tests pass

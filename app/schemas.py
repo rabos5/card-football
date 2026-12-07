@@ -4,7 +4,7 @@ from typing import Any
 
 from cerberus import Validator
 
-from app import cards
+from app import cards, config
 from app.game import NAME_MAX
 
 CARD_IDS: list[str] = cards.make_deck()
@@ -14,7 +14,6 @@ def _strip(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
-_TYPE = "type"
 _ID = {"type": "string", "required": True, "minlength": 1, "maxlength": 40}
 _CARD = {"type": "string", "required": True, "allowed": CARD_IDS}
 _SLOT = {"type": "integer", "required": True, "min": 1, "max": 1_000_000}
@@ -25,18 +24,53 @@ def _message(**fields: dict) -> dict:
 
 
 MESSAGE_SCHEMAS: dict[str, dict] = {
+    # host only
+    "shuffle_stack": _message(),
     "deal": _message(
         per_player={"type": "integer", "required": True, "min": 1, "max": 52}
     ),
-    "collect": _message(),
-    "shuffle_stack": _message(),
+    "set_next_player": _message(player_id=_ID),
+    "collect_all": _message(),
+    "reorder_players": _message(
+        order={
+            "type": "list",
+            "required": True,
+            "minlength": 1,
+            "maxlength": 20,
+            "schema": {"type": "string", "minlength": 1, "maxlength": 40},
+        }
+    ),
+    "kick": _message(player_id=_ID),
+    "make_host": _message(player_id=_ID),
+    # any player
     "draw": _message(),
     "play": _message(card=_CARD, face_up={"type": "boolean", "required": True}),
     "take": _message(slot=_SLOT),
     "flip": _message(slot=_SLOT),
     "pass_card": _message(card=_CARD, to=_ID),
-    "kick": _message(player_id=_ID),
-    "make_host": _message(player_id=_ID),
+    "reorder_hand": _message(
+        order={
+            "type": "list",
+            "required": True,
+            "maxlength": 52,
+            "schema": {"type": "string", "allowed": CARD_IDS},
+        }
+    ),
+    "sort_hand": _message(
+        by={"type": "string", "required": True, "allowed": ["suit", "rank"]},
+        descending={"type": "boolean", "default": False},
+        ace_high={"type": "boolean", "default": True},
+    ),
+    "collect_trick": _message(to={"type": "string", "minlength": 1, "maxlength": 40}),
+    "chat": _message(
+        text={
+            "type": "string",
+            "required": True,
+            "coerce": _strip,
+            "minlength": 1,
+            "maxlength": config.CHAT_MAX_CHARS,
+        }
+    ),
     "ping": _message(),
 }
 
@@ -66,11 +100,11 @@ def _validate(schema: dict, document: Any) -> dict:
 
 def validate_message(message: Any) -> dict:
     """Validate a client WebSocket message; returns the normalized dict."""
-    if not isinstance(message, dict) or message.get(_TYPE) not in MESSAGE_SCHEMAS:
+    if not isinstance(message, dict) or message.get("type") not in MESSAGE_SCHEMAS:
         raise ValueError("Unknown message type")
-    return _validate(MESSAGE_SCHEMAS[message[_TYPE]], message)
+    return _validate(MESSAGE_SCHEMAS[message["type"]], message)
 
 
 def validate_name_body(body: Any) -> dict:
-    """Validate the body of POST /api/rooms and POST /api/rooms/{code}/join."""
+    """Validate the body of the create, join and reclaim HTTP routes."""
     return _validate(NAME_BODY_SCHEMA, body)
