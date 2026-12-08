@@ -66,7 +66,7 @@ function seatNode(p, pos) {
   const avatar = el("span", "inline-flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full text-white font-bold", p.name.slice(0, 1).toUpperCase());
   avatar.style.background = colorFor(p.id);
   const name = el("span", "truncate font-semibold", p.name);
-  const dot = el("span", `h-2 w-2 shrink-0 rounded-full ${p.connected ? "bg-green-500" : "bg-gray-400"}`);
+  const dot = el("span", `h-2 w-2 shrink-0 rounded-full ${p.connected ? "bg-green-500" : "bg-yellow-400"}`);
   dot.title = p.connected ? "connected" : "disconnected";
   dot.setAttribute("role", "img");
   dot.setAttribute("aria-label", p.connected ? "connected" : "disconnected");
