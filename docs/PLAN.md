@@ -122,7 +122,9 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
     "stack": ["..."],  # face-down pile; index -1 is the top. New rooms start shuffled.
     "table": [{"slot": 1, "card": "KD", "owner": "p_ab12", "face_up": True}],
     "next_slot": 2,
-    "log": [{"seq": 1, "text": "Ryan dealt 5 cards each"}],  # last 50
+    "log": [
+        {"seq": 1, "ts": 1760000000.0, "text": "Ryan dealt 5 cards each"}
+    ],  # last 50
     "next_seq": 2,
     "chat": [
         {
@@ -261,7 +263,7 @@ Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler
 
 **Round table**: a CSS-gradient felt oval with a wood rim. Seats sit on an ellipse in percentages; the viewer is at the bottom and seat `i` (relative to the viewer) is at angle `90deg + i * 360 / n`, so play runs clockwise on screen (bottom, left, top, right). A nameplate shows a coloured initial avatar, name, host crown, a green or grey connected dot, a fan of up to 7 card backs with an `xN` badge, and the won pile with an `xN` tricks badge. The highlighted player (`next_player_id`) has a glowing ring (no text label); the host clicks a seat to move it. The draw stack and its count sit in a side panel next to the table (above it on phones), not on the felt; click it or drag it to your hand to draw. The centre of the table holds only the played cards, placed toward their owner's side with a stable per-slot rotation, plus the **Trick (N)** drag handle. Your hand is a fanned row under the table that never scrolls: cards overlap more as the hand grows (26 cards fit).
 
-**Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all & shuffle**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log) plus **Players** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
+**Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all & shuffle**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log with a local `HH:MM` per line, date added if not today) plus **Players** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
 
 **Bids**: a **My bid** control above your hand: `−` / `+` step through none, blind nil, 0, 1, 2, ... (up to 1000), or type a number or short text (suggestions: blind nil, 0-6). Each nameplate shows a `Bid: X` badge to everyone. The app does not score or enforce bids.
 

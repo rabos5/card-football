@@ -3,7 +3,7 @@ import { cardBack, cardFace } from "./cards.js";
 import { makeDraggable } from "./dnd.js";
 import { send } from "./net.js";
 import { ui } from "./store.js";
-import { $, colorFor, el, hashNumber, reducedMotion } from "./util.js";
+import { $, colorFor, el, formatTime, hashNumber, reducedMotion } from "./util.js";
 
 const CENTER = { x: 50, y: 47 };
 
@@ -281,7 +281,11 @@ export function renderHeader() {
 export function renderLog() {
   const list = $("log-list");
   list.replaceChildren();
-  for (const line of [...ui.state.log].reverse()) list.append(el("li", "", line.text));
+  for (const line of [...ui.state.log].reverse()) {
+    const row = el("li", "flex gap-2");
+    row.append(el("time", "shrink-0 text-xs leading-5 opacity-70", formatTime(line.ts)), el("span", "", line.text));
+    list.append(row);
+  }
 }
 
 export function renderSeatingList(onMove, onDragStart) {

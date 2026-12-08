@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from app import config, rooms
+from app import config, game, rooms
 
 
 @pytest.fixture(autouse=True)
@@ -152,3 +152,12 @@ async def test_run_locked_error_leaves_room_unchanged() -> None:
     with pytest.raises(ValueError):
         await rooms.run_locked(created["code"], boom, 50.0)
     assert rooms.get_room(created["code"])["last_active"] == 1.0
+
+
+async def test_log_lines_are_stamped_with_the_time_they_happened() -> None:
+    created = rooms.create_room("A", 100.0)
+    code = created["code"]
+    rooms.join_room(code, "B", 200.0)
+    await rooms.run_locked(code, lambda r: game.add_log(r, "later"), 300.0)
+    await rooms.run_locked(code, lambda r: r, 400.0)  # must not restamp
+    assert [line["ts"] for line in rooms.get_room(code)["log"]] == [100.0, 200.0, 300.0]

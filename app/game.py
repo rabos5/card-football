@@ -33,6 +33,11 @@ def add_log(room: dict, text: str) -> dict:
     return new
 
 
+def stamp_log(room: dict, now: float) -> dict:
+    """Give log lines added since the last call the time `now`."""
+    return {**room, "log": [{"ts": now, **line} for line in room["log"]]}
+
+
 def _name(room: dict, player_id: str) -> str:
     return room["players"][player_id]["name"]
 

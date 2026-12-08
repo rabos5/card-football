@@ -71,7 +71,8 @@ def create_room(
     code = _unused_code(code_fn)
     player_id = _new_player_id()
     token = secrets.token_urlsafe(16)
-    _ROOMS[code] = game.new_room(code, player_id, name, token, now)
+    room = game.new_room(code, player_id, name, token, now)
+    _ROOMS[code] = game.stamp_log(room, now)
     return {"code": code, "player_id": player_id, "token": token}
 
 
@@ -98,9 +99,8 @@ def join_room(code: str, name: str, now: float) -> dict:
         raise ValueError(FULL_MESSAGE)
     player_id = _new_player_id(room)
     token = secrets.token_urlsafe(16)
-    _ROOMS[code] = game.add_player(
-        room, player_id, name, token, config.MAX_PLAYERS, now
-    )
+    joined = game.add_player(room, player_id, name, token, config.MAX_PLAYERS, now)
+    _ROOMS[code] = game.stamp_log(joined, now)
     return {"code": code, "player_id": player_id, "token": token}
 
 
@@ -156,7 +156,7 @@ async def run_locked(
         room = _ROOMS.get(code)
         if room is None:
             raise KeyError(code)
-        new = {**fn(room), "last_active": now}
+        new = {**game.stamp_log(fn(room), now), "last_active": now}
         _ROOMS[code] = new
         if on_change is not None:
             await on_change(new)
