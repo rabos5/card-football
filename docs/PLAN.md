@@ -253,6 +253,7 @@ All state changes happen on the server. Each action validates the sender, applie
 Names: 1-20 characters after trimming, unique within the room (case-insensitive). Room codes are normalized to uppercase.
 
 **WebSocket**: `GET /ws/{code}?token=...`
+- Every HTTP response has `Cache-Control: no-cache`, so browsers revalidate (ETag) and never run stale JS after an update.
 - Invalid room or token: close code 4401. A removed (kicked) player's sockets are closed with 4403.
 - On connect: mark connected, send `state`, then `chat_history`, and broadcast state to the others.
 - **Client to server**: `{"type": "<action>", ...}` as in section 5.

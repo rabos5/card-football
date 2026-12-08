@@ -193,5 +193,13 @@ async def ws_endpoint(websocket: WebSocket, code: str) -> None:
             await mark_connected(code, player_id, False)
 
 
+@app.middleware("http")
+async def revalidate_every_time(request: Request, call_next):
+    """Make browsers check for a newer page and scripts on every load."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # Mounted last so API routes take precedence.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
