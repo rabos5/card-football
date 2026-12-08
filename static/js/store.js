@@ -17,6 +17,6 @@ export const ui = {
   lastLogSeq: null,
   chat: [],
   unread: 0,
-  dealN: 5,
+  dealN: 1,
   chatOpen: false,
 };

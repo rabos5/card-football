@@ -261,7 +261,7 @@ export function renderControls() {
   show("tray", s.you.is_host);
   show("seating-btn", s.you.is_host);
   const max = s.limits.max_per_player;
-  ui.dealN = Math.max(1, Math.min(ui.dealN || 5, Math.max(max, 1)));
+  ui.dealN = Math.max(1, Math.min(ui.dealN || 1, Math.max(max, 1)));
   $("deal-n").textContent = String(ui.dealN);
   $("deal-btn").disabled = max < 1;
   fillPlayerSelect($("tray-collect-for"), { includeMe: true });
