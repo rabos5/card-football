@@ -42,7 +42,9 @@ function goHome(message, { forget }) {
 // ---------- server events ----------
 function renderAll() {
   render();
-  if ($("seating-dialog").open && !ui.drag) renderSeatingList(moveSeat, startSeatDrag);
+  // The Players dialog is host-only: close it once host has been handed over
+  if (!ui.state.you.is_host) $("seating-dialog").close();
+  else if ($("seating-dialog").open && !ui.drag) renderSeatingList(moveSeat, startSeatDrag);
 }
 
 setHandlers({

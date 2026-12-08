@@ -291,7 +291,7 @@ export function renderSeatingList(onMove, onDragStart) {
   const order = seatOrder();
   order.forEach((id, index) => {
     const p = playerById(id);
-    const row = el("li", "flex items-center gap-2 rounded-box bg-base-200 p-2");
+    const row = el("li", "flex flex-wrap items-center gap-2 rounded-box bg-base-200 p-2");
     row.dataset.pid = id;
     const grip = el("span", "grip cursor-grab touch-none select-none px-1", "⠿");
     grip.setAttribute("aria-hidden", "true");
@@ -304,16 +304,25 @@ export function renderSeatingList(onMove, onDragStart) {
     down.setAttribute("aria-label", `Move ${p.name} later`);
     down.disabled = index === order.length - 1;
     down.onclick = () => onMove(id, 1);
-    row.append(grip, el("span", "w-5 text-xs opacity-60", String(index + 1)), el("span", "flex-1 truncate", p.name), up, down);
+    row.append(grip, el("span", "w-5 text-xs opacity-60", String(index + 1)), el("span", "flex-1 min-w-20 truncate", p.name), up, down);
     if (id !== ui.state.you.id) {
-      const remove = el("button", "btn btn-xs btn-error ml-2", "Remove");
+      const actions = el("span", "flex gap-2 ml-auto");
+      const promote = el("button", "btn btn-xs", "Make host");
+      promote.setAttribute("aria-label", `Make ${p.name} the host`);
+      promote.onclick = () => {
+        if (confirm(`Make ${p.name} the host? You will no longer have the dealer controls.`)) {
+          send({ type: "make_host", player_id: id });
+        }
+      };
+      const remove = el("button", "btn btn-xs btn-error", "Remove");
       remove.setAttribute("aria-label", `Remove ${p.name} from the table`);
       remove.onclick = () => {
         if (confirm(`Remove ${p.name} from the table? Their cards and won tricks go back into the stack.`)) {
           send({ type: "kick", player_id: id });
         }
       };
-      row.append(remove);
+      actions.append(promote, remove);
+      row.append(actions);
     }
     list.append(row);
   });
