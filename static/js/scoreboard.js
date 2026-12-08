@@ -3,13 +3,14 @@ import { send } from "./net.js";
 import { ui } from "./store.js";
 import { $, el } from "./util.js";
 
-// The three mini columns under each player. "score" is a running total that the
-// scorekeeper types in; the app never adds anything up.
+// The three mini columns under each player. "score" is what they got that round;
+// the totals row adds the rounds up.
 const FIELDS = ["bid", "made", "score"];
-const HEADINGS = { bid: "Bid", made: "Made", score: "Total" };
+const HEADINGS = { bid: "Bid", made: "Made", score: "Score" };
 const edge = (field) => (field === "bid" ? " border-l border-base-300" : "");
 let builtShape = null; // what the table was last built for
 let cells = []; // [{row, key, nodes}] for updating in place
+let totals = []; // [{key, node}] in the totals row
 
 const canEdit = () => ui.state.scorekeeper_id === ui.state.you.id;
 
@@ -56,6 +57,20 @@ function header(columns) {
   return head;
 }
 
+function footer(columns) {
+  const foot = el("tfoot");
+  const tr = el("tr");
+  tr.append(el("th", "text-sm", "Total"));
+  totals = columns.map(({ key }) => {
+    const node = el("td", "border-l border-base-300 text-center text-base font-bold text-base-content");
+    node.colSpan = FIELDS.length;
+    tr.append(node);
+    return { key, node };
+  });
+  foot.append(tr);
+  return foot;
+}
+
 function build(board) {
   const edit = canEdit();
   cells = [];
@@ -85,7 +100,7 @@ function build(board) {
     }
     body.append(tr);
   });
-  $("score-table").replaceChildren(header(board.columns), body);
+  $("score-table").replaceChildren(header(board.columns), body, footer(board.columns));
 }
 
 // Update values without rebuilding, so typing isn't interrupted by new state.
@@ -104,6 +119,9 @@ function fill(board) {
       nodes.made.textContent = cell.made === "yes" ? "✓" : "—";
       nodes.score.textContent = cell.score;
     }
+  }
+  for (const { key, node } of totals) {
+    node.textContent = String(board.rows.reduce((sum, r) => sum + Number(r.cells[key]?.score || 0), 0));
   }
 }
 
