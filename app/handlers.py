@@ -43,6 +43,37 @@ def handle_make_host(room: dict, player_id: str, message: dict, now: float) -> d
     return game.make_host(room, player_id, message["player_id"])
 
 
+def handle_set_scorekeeper(
+    room: dict, player_id: str, message: dict, now: float
+) -> dict:
+    return game.set_scorekeeper(room, player_id, message["player_id"])
+
+
+def handle_score_add_row(room: dict, player_id: str, message: dict, now: float) -> dict:
+    return game.score_add_row(room, player_id)
+
+
+def handle_score_delete_row(
+    room: dict, player_id: str, message: dict, now: float
+) -> dict:
+    return game.score_delete_row(room, player_id, message["row"])
+
+
+def handle_score_set(room: dict, player_id: str, message: dict, now: float) -> dict:
+    return game.score_set(
+        room,
+        player_id,
+        message["row"],
+        message["player"],
+        message["field"],
+        message["value"],
+    )
+
+
+def handle_score_clear(room: dict, player_id: str, message: dict, now: float) -> dict:
+    return game.score_clear(room, player_id)
+
+
 def handle_draw(room: dict, player_id: str, message: dict, now: float) -> dict:
     return game.draw(room, player_id)
 
@@ -97,6 +128,11 @@ HANDLERS: dict[str, Handler] = {
     "reorder_players": handle_reorder_players,
     "kick": handle_kick,
     "make_host": handle_make_host,
+    "set_scorekeeper": handle_set_scorekeeper,
+    "score_add_row": handle_score_add_row,
+    "score_delete_row": handle_score_delete_row,
+    "score_set": handle_score_set,
+    "score_clear": handle_score_clear,
     "draw": handle_draw,
     "play": handle_play,
     "take": handle_take,

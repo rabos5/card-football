@@ -71,7 +71,7 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
 │   └── handlers.py             # message type -> handler function dispatch table
 ├── static/
 │   ├── index.html
-│   ├── js/                     # ES modules (no bundler): app, net, render, dnd, chat, cards, store, util
+│   ├── js/                     # ES modules (no bundler): app, net, render, dnd, chat, scoreboard, cards, store, util
 │   ├── tailwind/
 │   │   ├── input.css           # @import "tailwindcss"; @plugin for daisyUI
 │   │   └── daisyui.mjs         # downloaded per the daisyUI standalone-CLI instructions
@@ -136,6 +136,14 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
         }
     ],  # last 200
     "next_chat_seq": 2,
+    "scorekeeper_id": None,  # the host's pick; None = default (see Scoreboard)
+    "scoreboard": {
+        "rows": [
+            {"id": 1, "cells": {"ryan": {"bid": "3", "made": "yes", "score": "30"}}}
+        ],
+        "next_row": 2,
+        "names": {"ryan": "Ryan"},  # cell keys are lower-cased player names
+    },
 }
 ```
 
@@ -163,6 +171,8 @@ Read `CLAUDE.md` as well as this file. If the two conflict, stop and ask.
     "stack_count": 12,  # never the contents
     "table": [{"slot": 1, "owner": "p_ab12", "face_up": True, "card": "KD"}],
     "log": [...],
+    "scorekeeper_id": "p_ab12",
+    "scoreboard": {"columns": [{"key": "ryan", "name": "Ryan"}], "rows": [...]},
     "limits": {"max_per_player": 4},  # stack size // number of players
 }
 ```
@@ -188,6 +198,18 @@ All state changes happen on the server. Each action validates the sender, applie
 | `reorder_players` `{order}` | Replace `seat_order`; `order` must be an exact permutation of the current players. |
 | `kick` `{player_id}` | Remove a player (not yourself). Their hand, table cards and won piles are shuffled back into the stack. If they were highlighted, the highlight falls back to the first seat. |
 | `make_host` `{player_id}` | Transfer host rights. |
+| `set_scorekeeper` `{player_id}` | Choose who keeps score. |
+
+**Scorekeeper only** (even the host cannot, unless they are the scorekeeper)
+
+| Action | Behavior |
+|---|---|
+| `score_add_row` | New round, pre-filled with everyone's current bid. At most 100 rows. |
+| `score_set` `{row, player, field, value}` | `field` is `bid` (same rules as `set_bid`), `made` (`""`, `yes`, `no`) or `score` (whole number, may be negative). `""` clears. Not logged. |
+| `score_delete_row` `{row}` | Remove one round. |
+| `score_clear` | Remove every round. |
+
+**Scoreboard**: not tied to any game; every field is optional. The scorekeeper is the host's pick if that player is still seated; otherwise the first player to join whose first name is Jess or Jessica (a family joke, on purpose); otherwise the host. The app never calculates round scores or judges bids. Scores survive `collect_all`, and a removed player with scores keeps their column (and gets it back by rejoining under the same name).
 
 **Any player**
 
@@ -266,6 +288,8 @@ Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler
 **Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all & shuffle**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log with a local `HH:MM` per line, date added if not today) plus **Players** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
 
 **Bids**: a **My bid** control above your hand: `−` / `+` step through none, blind nil, 0, 1, 2, ... (up to 1000), or type a number or short text (suggestions: blind nil, 0-6). Each nameplate shows a `Bid: X` badge to everyone. The app does not score or enforce bids.
+
+**Scoreboard dialog** (everyone, from the toolbar): one row per round, one column per player, each cell holding bid, made/missed and score, with a total per player. The scorekeeper gets editable fields, **Add round**, delete-round and **Clear scoreboard** (with confirmation); everyone else sees it read-only, updating live. The host can change the scorekeeper from the dialog.
 
 **Selection** (local only, never sent): tap a hand card to select it, tap again to deselect. The selected card rises 16px with a thick primary border and glow; `aria-pressed` is set. **Play** and **Play face down** appear while a card is selected; Pass uses it too. `Enter` plays it face up, `Escape` deselects. Selection survives state updates, drags, reorders and sorts while the card is still in the hand. A table card can be tapped to select it for **Take** and **Flip**.
 
@@ -416,3 +440,4 @@ Run `./scripts/build_css.sh` and `poetry run uvicorn app.main:app`, then use 3 w
 9. **Chat**: messages show on every window with name and local time, your own on the right, unread badge while closed, history on reconnect, rate-limit error after 5 quick messages.
 10. **Bids**: set a bid with the stepper and by typing; it appears on that seat in every window; **Collect all & shuffle** clears bids; the badge fits on a phone with 8 players.
 11. **Privacy**: no window ever shows another player's hand or face-down cards.
+12. **Scoreboard**: open it in every window. The host keeps score until someone named Jess or Jessica joins; the host can pick someone else. As scorekeeper: set bids first, **Add round** (bids are copied in), edit bid, made and score (including a negative one), delete a round, clear. Other windows update live and cannot edit. Typing a word as a score shows an error. Check it is usable on a phone with 8 players (the table scrolls sideways).

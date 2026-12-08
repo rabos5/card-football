@@ -102,3 +102,28 @@ def test_bids_are_public_to_every_player() -> None:
         assert by_id["p1"]["bid"] == ""
         assert by_id["p2"]["bid"] == "blind nil"
         assert by_id["p3"]["bid"] == "2"
+
+
+def test_scoreboard_is_public_and_reveals_no_private_information() -> None:
+    room = dealt_room()
+    room = game.score_add_row(room, "p1")
+    room = game.score_set(room, "p1", 1, "p2", "score", "40")
+    hidden = room["table"][1]["card"]
+    for pid in room["players"]:
+        view = views.view_for(room, pid)
+        board = view["scoreboard"]
+        assert view["scorekeeper_id"] == "p1"
+        assert board["columns"][1] == {"key": "p2", "name": "P2"}
+        assert board["rows"][0]["cells"]["p2"]["score"] == "40"
+        text = json.dumps(board)
+        assert "tok" not in text
+        others = [p for p in room["players"] if p != pid]
+        private = [c for p in others for c in room["players"][p]["hand"]]
+        for card in private + room["stack"] + ([hidden] if pid != "p1" else []):
+            assert f'"{card}"' not in json.dumps(view)
+
+
+def test_scoreboard_in_view_is_a_copy() -> None:
+    room = game.score_add_row(make_room(2), "p1")
+    views.view_for(room, "p1")["scoreboard"]["rows"][0]["cells"].clear()
+    assert room["scoreboard"]["rows"][0]["cells"]

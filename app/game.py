@@ -108,6 +108,8 @@ def new_room(
         "next_seq": 1,
         "chat": [],
         "next_chat_seq": 1,
+        "scorekeeper_id": None,  # None means the default, see scorekeeper_of
+        "scoreboard": {"rows": [], "next_row": 1, "names": {}},
     }
     name = _clean_name(room, host_name)
     room["players"][host_id] = _make_player(host_id, name, token)
@@ -404,9 +406,7 @@ def sort_hand(
 # ---------- bids ----------
 
 
-def set_bid(room: dict, player_id: str, bid: str) -> dict:
-    """Set your own short, public bid (empty clears it). No log line."""
-    _require_player(room, player_id)
+def _clean_bid(bid: str) -> str:
     cleaned = bid.strip()
     if len(cleaned) > config.BID_MAX_CHARS:
         raise ValueError(f"A bid can be at most {config.BID_MAX_CHARS} characters")
@@ -414,8 +414,129 @@ def set_bid(room: dict, player_id: str, bid: str) -> dict:
         raise ValueError("A bid can only contain printable characters")
     if re.fullmatch(r"[0-9]+", cleaned) and int(cleaned) > config.BID_MAX_NUMBER:
         raise ValueError(f"A bid can be at most {config.BID_MAX_NUMBER}")
+    return cleaned
+
+
+def set_bid(room: dict, player_id: str, bid: str) -> dict:
+    """Set your own short, public bid (empty clears it). No log line."""
+    _require_player(room, player_id)
+    cleaned = _clean_bid(bid)
     new = copy.deepcopy(room)
     new["players"][player_id]["bid"] = cleaned
+    return new
+
+
+# ---------- scoreboard ----------
+# Cells are keyed by lower-cased player name (unique at a table), so a player
+# who is removed and joins again keeps their column.
+
+
+def scorekeeper_of(room: dict) -> str:
+    """The host's choice; otherwise a Jess; otherwise the host."""
+    if room["scorekeeper_id"] in room["players"]:
+        return room["scorekeeper_id"]
+    for player in room["players"].values():  # join order
+        if player["name"].lower().split()[0] in config.DEFAULT_SCOREKEEPER_NAMES:
+            return player["id"]
+    return room["host_id"]
+
+
+def score_columns(room: dict) -> list[dict]:
+    """Seated players in seat order, then departed players who have a score."""
+    seated = [_name(room, pid) for pid in room["seat_order"]]
+    columns = [{"key": name.lower(), "name": name} for name in seated]
+    board = room["scoreboard"]
+    present = {c["key"] for c in columns}
+    for key, name in board["names"].items():
+        used = any(any(row["cells"].get(key, {}).values()) for row in board["rows"])
+        if key not in present and used:
+            columns.append({"key": key, "name": name})
+    return columns
+
+
+def set_scorekeeper(room: dict, player_id: str, target_id: str) -> dict:
+    _require_host(room, player_id)
+    _require_player(room, target_id)
+    new = copy.deepcopy(room)
+    new["scorekeeper_id"] = target_id
+    _log(new, f"{_name(new, target_id)} is now the scorekeeper")
+    return new
+
+
+def _require_scorekeeper(room: dict, player_id: str) -> None:
+    _require_player(room, player_id)
+    if scorekeeper_of(room) != player_id:
+        raise ValueError("Only the scorekeeper can change the scoreboard")
+
+
+def _row(room: dict, row_id: int) -> dict:
+    for row in room["scoreboard"]["rows"]:
+        if row["id"] == row_id:
+            return row
+    raise ValueError("That row is no longer on the scoreboard")
+
+
+def _empty_cell(bid: str = "") -> dict:
+    return {"bid": bid, "made": "", "score": ""}
+
+
+def score_add_row(room: dict, player_id: str) -> dict:
+    """New round, pre-filled with everyone's current bid."""
+    _require_scorekeeper(room, player_id)
+    if len(room["scoreboard"]["rows"]) >= config.SCORE_MAX_ROWS:
+        raise ValueError("The scoreboard is full; clear it to keep going")
+    new = copy.deepcopy(room)
+    board = new["scoreboard"]
+    cells = {}
+    for player in new["players"].values():
+        key = player["name"].lower()
+        cells[key] = _empty_cell(player["bid"])
+        board["names"][key] = player["name"]
+    board["rows"].append({"id": board["next_row"], "cells": cells})
+    board["next_row"] += 1
+    return new
+
+
+def _clean_score_value(field: str, value: str) -> str:
+    if field == "bid":
+        return _clean_bid(value)
+    cleaned = value.strip()
+    if field == "made" and cleaned in ("", "yes", "no"):
+        return cleaned
+    if field == "score":
+        if re.fullmatch(r"(-?[0-9]{1,6})?", cleaned):
+            return cleaned
+        raise ValueError("A score must be a whole number, like 30 or -30")
+    raise ValueError("Invalid scoreboard value")
+
+
+def score_set(
+    room: dict, player_id: str, row_id: int, key: str, field: str, value: str
+) -> dict:
+    _require_scorekeeper(room, player_id)
+    names = {c["key"]: c["name"] for c in score_columns(room)}
+    if key not in names:
+        raise ValueError("Unknown player")
+    cleaned = _clean_score_value(field, value)
+    new = copy.deepcopy(room)
+    new["scoreboard"]["names"][key] = names[key]
+    _row(new, row_id)["cells"].setdefault(key, _empty_cell())[field] = cleaned
+    return new
+
+
+def score_delete_row(room: dict, player_id: str, row_id: int) -> dict:
+    _require_scorekeeper(room, player_id)
+    new = copy.deepcopy(room)
+    new["scoreboard"]["rows"].remove(_row(new, row_id))
+    return new
+
+
+def score_clear(room: dict, player_id: str) -> dict:
+    _require_scorekeeper(room, player_id)
+    new = copy.deepcopy(room)
+    new["scoreboard"]["rows"] = []
+    new["scoreboard"]["names"] = {}
+    _log(new, f"{_name(new, player_id)} cleared the scoreboard")
     return new
 
 

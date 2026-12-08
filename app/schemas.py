@@ -42,6 +42,17 @@ MESSAGE_SCHEMAS: dict[str, dict] = {
     ),
     "kick": _message(player_id=_ID),
     "make_host": _message(player_id=_ID),
+    "set_scorekeeper": _message(player_id=_ID),
+    # scorekeeper only
+    "score_add_row": _message(),
+    "score_delete_row": _message(row=_SLOT),
+    "score_set": _message(
+        row=_SLOT,
+        player=_ID,
+        field={"type": "string", "required": True, "allowed": ["bid", "made", "score"]},
+        value={"type": "string", "required": True, "empty": True, "maxlength": 20},
+    ),
+    "score_clear": _message(),
     # any player
     "draw": _message(),
     "play": _message(card=_CARD, face_up={"type": "boolean", "required": True}),

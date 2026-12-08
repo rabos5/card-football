@@ -116,3 +116,32 @@ def test_chat_text_is_trimmed_and_limit_is_500() -> None:
 
 def test_bid_is_trimmed() -> None:
     assert schemas.validate_message({"type": "set_bid", "bid": " 4 "})["bid"] == "4"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"type": "set_scorekeeper", "player_id": "p_ab12"},
+        {"type": "score_add_row"},
+        {"type": "score_delete_row", "row": 1},
+        {"type": "score_set", "row": 1, "player": "ana", "field": "made", "value": ""},
+        {"type": "score_clear"},
+    ],
+)
+def test_scoreboard_messages_are_valid(message: dict) -> None:
+    assert schemas.validate_message(message)["type"] == message["type"]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"type": "score_set", "row": 1, "player": "ana", "field": "x", "value": ""},
+        {"type": "score_set", "row": True, "player": "a", "field": "bid", "value": ""},
+        {"type": "score_set", "row": 1, "player": "ana", "field": "bid", "value": 3},
+        {"type": "score_delete_row"},
+        {"type": "score_clear", "extra": 1},
+    ],
+)
+def test_bad_scoreboard_messages_are_rejected(message: dict) -> None:
+    with pytest.raises(ValueError):
+        schemas.validate_message(message)

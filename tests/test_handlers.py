@@ -80,3 +80,23 @@ def test_handler_table_covers_every_schema() -> None:
     from app import schemas
 
     assert set(handlers.HANDLERS) == set(schemas.MESSAGE_SCHEMAS)
+
+
+def test_scoreboard_through_handlers() -> None:
+    host = rooms.create_room("Ryan", 1.0)
+    jess = rooms.join_room(host["code"], "Jess", 2.0)
+    h, j = host["player_id"], jess["player_id"]
+    room = rooms.get_room(host["code"])
+
+    room = run(room, j, type="score_add_row")  # Jess keeps score by default
+    room = run(
+        room, j, type="score_set", row=1, player="ryan", field="score", value="10"
+    )
+    assert room["scoreboard"]["rows"][0]["cells"]["ryan"]["score"] == "10"
+    room = run(room, h, type="set_scorekeeper", player_id=h)
+    room = run(room, h, type="score_delete_row", row=1)
+    room = run(room, h, type="score_add_row")
+    room = run(room, h, type="score_clear")
+    assert room["scoreboard"]["rows"] == []
+    with pytest.raises(ValueError):
+        run(room, j, type="score_add_row")

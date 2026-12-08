@@ -572,3 +572,143 @@ def test_numeric_bids_go_up_to_1000() -> None:
     for bad in ("1001", "99999"):
         with pytest.raises(ValueError, match="1000"):
             game.set_bid(room, "p1", bad)
+
+
+# ---------- scoreboard ----------
+
+
+def room_named(*names: str) -> dict:
+    room = game.new_room("ABC234", "p1", names[0], "tok1", 1.0, no_shuffle)
+    for i, name in enumerate(names[1:], start=2):
+        room = game.add_player(room, f"p{i}", name, f"tok{i}", 8, 1.0)
+    return room
+
+
+def test_host_keeps_score_by_default() -> None:
+    room = make_room(3)
+    assert game.scorekeeper_of(room) == "p1"
+    assert game.scorekeeper_of(game.make_host(room, "p1", "p2")) == "p2"
+
+
+@pytest.mark.parametrize("name", ["Jess", "jessica", "JESSICA B", "Jess Smith"])
+def test_a_jess_is_the_default_scorekeeper(name: str) -> None:
+    assert game.scorekeeper_of(room_named("Ryan", "Ana", name)) == "p3"
+
+
+@pytest.mark.parametrize("name", ["Jesse", "Jessy", "Big Jess"])
+def test_other_names_are_not_a_jess(name: str) -> None:
+    assert game.scorekeeper_of(room_named("Ryan", name)) == "p1"
+
+
+def test_first_jess_to_join_wins_even_after_reseating() -> None:
+    room = room_named("Ryan", "Jess", "Jessica")
+    room = game.reorder_players(room, "p1", ["p3", "p1", "p2"])
+    assert game.scorekeeper_of(room) == "p2"
+
+
+def test_host_designates_scorekeeper_overriding_jess() -> None:
+    room = room_named("Ryan", "Jess", "Ana")
+    room = game.set_scorekeeper(room, "p1", "p3")
+    assert game.scorekeeper_of(room) == "p3"
+    assert room["log"][-1]["text"] == "Ana is now the scorekeeper"
+    # If the chosen scorekeeper is removed, the default applies again
+    assert game.scorekeeper_of(game.remove_player(room, "p1", "p3")) == "p2"
+    with pytest.raises(ValueError):
+        game.set_scorekeeper(room, "p3", "p1")  # not the host
+    with pytest.raises(ValueError):
+        game.set_scorekeeper(room, "p1", "nobody")
+
+
+def test_add_row_copies_current_bids() -> None:
+    room = game.set_bid(make_room(3), "p2", "blind nil")
+    room = game.score_add_row(room, "p1")
+    row = room["scoreboard"]["rows"][0]
+    assert row["cells"]["p2"] == {"bid": "blind nil", "made": "", "score": ""}
+    assert row["cells"]["p3"] == {"bid": "", "made": "", "score": ""}
+
+
+def test_scorekeeper_edits_every_field() -> None:
+    room = game.score_add_row(make_room(2), "p1")
+    row_id = room["scoreboard"]["rows"][0]["id"]
+    for field, value in (("bid", " 3 "), ("made", "no"), ("score", "-30")):
+        room = game.score_set(room, "p1", row_id, "p2", field, value)
+    cell = room["scoreboard"]["rows"][0]["cells"]["p2"]
+    assert cell == {"bid": "3", "made": "no", "score": "-30"}
+    room = game.score_set(room, "p1", row_id, "p2", "score", "")
+    assert room["scoreboard"]["rows"][0]["cells"]["p2"]["score"] == ""
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("score", "ten"),
+        ("score", "1.5"),
+        ("score", "1234567"),
+        ("made", "maybe"),
+        ("bid", "1001"),
+        ("bid", "x" * 11),
+        ("name", "x"),
+    ],
+)
+def test_bad_score_values_are_rejected(field: str, value: str) -> None:
+    room = game.score_add_row(make_room(2), "p1")
+    with pytest.raises(ValueError):
+        game.score_set(room, "p1", 1, "p2", field, value)
+
+
+def test_only_the_scorekeeper_can_change_the_scoreboard() -> None:
+    room = game.score_add_row(room_named("Ryan", "Jess"), "p2")
+    # Even the host cannot, while someone else keeps score
+    for action in (
+        lambda: game.score_add_row(room, "p1"),
+        lambda: game.score_set(room, "p1", 1, "p1", "score", "5"),
+        lambda: game.score_delete_row(room, "p1", 1),
+        lambda: game.score_clear(room, "p1"),
+    ):
+        with pytest.raises(ValueError, match="scorekeeper"):
+            action()
+
+
+def test_delete_row_clear_and_unknown_targets() -> None:
+    room = game.score_add_row(make_room(2), "p1")
+    room = game.score_add_row(room, "p1")
+    with pytest.raises(ValueError):
+        game.score_set(room, "p1", 99, "p2", "score", "1")
+    with pytest.raises(ValueError):
+        game.score_set(room, "p1", 1, "nobody", "score", "1")
+    with pytest.raises(ValueError):
+        game.score_delete_row(room, "p1", 99)
+    room = game.score_delete_row(room, "p1", 1)
+    assert [r["id"] for r in room["scoreboard"]["rows"]] == [2]
+    room = game.score_clear(room, "p1")
+    assert room["scoreboard"]["rows"] == []
+    assert room["log"][-1]["text"] == "P1 cleared the scoreboard"
+
+
+def test_row_limit() -> None:
+    room = make_room(2)
+    for _ in range(100):
+        room = game.score_add_row(room, "p1")
+    with pytest.raises(ValueError, match="full"):
+        game.score_add_row(room, "p1")
+
+
+def test_scores_survive_collect_all_and_a_removed_player_rejoining() -> None:
+    room = game.score_add_row(make_room(3), "p1")
+    room = game.score_set(room, "p1", 1, "p3", "score", "20")
+    room = game.collect_all(room, "p1", no_shuffle)
+    room = game.remove_player(room, "p1", "p3", no_shuffle)
+    # Still listed (it has a score), and still editable
+    assert {"key": "p3", "name": "P3"} in game.score_columns(room)
+    room = game.score_set(room, "p1", 1, "p3", "score", "25")
+    # Rejoining under the same name picks the column back up
+    room = game.add_player(room, "p9", "P3", "tok9", 8, 1.0)
+    columns = game.score_columns(room)
+    assert [c["key"] for c in columns] == ["p1", "p2", "p3"]
+    assert room["scoreboard"]["rows"][0]["cells"]["p3"]["score"] == "25"
+
+
+def test_removed_player_with_no_scores_gets_no_column() -> None:
+    room = game.score_add_row(make_room(3), "p1")
+    room = game.remove_player(room, "p1", "p3", no_shuffle)
+    assert [c["key"] for c in game.score_columns(room)] == ["p1", "p2"]

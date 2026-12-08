@@ -3,6 +3,7 @@ import { bindChat, addChatMessage, resetChat, setChatHistory } from "./chat.js";
 import { initDnd, seatingRowDrag } from "./dnd.js";
 import { connect, disconnect, loadSession, saveSession, send, setHandlers } from "./net.js";
 import { layoutHand, render, renderSeatingList, renderItems, renderSeats, seatOrder } from "./render.js";
+import { bindScoreboard, renderScoreboard, showScoreError } from "./scoreboard.js";
 import { ui } from "./store.js";
 import { $, stepBid } from "./util.js";
 
@@ -35,6 +36,7 @@ function goHome(message, { forget }) {
   ui.selected = ui.selectedSlot = ui.localHand = ui.seatPreview = null;
   resetChat();
   banner("");
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   $("home-message").textContent = message || "";
   show("home");
 }
@@ -42,6 +44,7 @@ function goHome(message, { forget }) {
 // ---------- server events ----------
 function renderAll() {
   render();
+  if ($("score-dialog").open) renderScoreboard();
   // The Players dialog is host-only: close it once host has been handed over
   if (!ui.state.you.is_host) $("seating-dialog").close();
   else if ($("seating-dialog").open && !ui.drag) renderSeatingList(moveSeat, startSeatDrag);
@@ -61,6 +64,11 @@ setHandlers({
   error(message) {
     banner(message, 4000);
     render();
+    // The banner is hidden behind an open dialog, so repeat it in there
+    if ($("score-dialog").open) {
+      showScoreError(message);
+      renderScoreboard(); // puts a rejected value back
+    }
   },
   gone: (message) => goHome(message, { forget: true }),
   status(connected) {
@@ -219,6 +227,7 @@ function bindGame() {
   // Select what's there on focus, so typing replaces the current bid
   $("bid-input").onfocus = (e) => e.target.select();
   bindChat();
+  bindScoreboard();
   window.addEventListener("resize", layoutHand);
   document.addEventListener("keydown", onKey);
 }

@@ -7,6 +7,7 @@ contents (counts only), face-down table cards of other players, or chat
 
 import copy
 
+from app import game
 from app.config import MAX_PLAYERS
 
 
@@ -55,5 +56,10 @@ def view_for(room: dict, player_id: str) -> dict:
         "stack_count": len(room["stack"]),
         "table": [_table_entry(e, player_id) for e in room["table"]],
         "log": copy.deepcopy(room["log"]),
+        "scorekeeper_id": game.scorekeeper_of(room),
+        "scoreboard": {
+            "columns": game.score_columns(room),
+            "rows": copy.deepcopy(room["scoreboard"]["rows"]),
+        },
         "limits": {"max_per_player": len(room["stack"]) // len(room["players"])},
     }

@@ -105,6 +105,7 @@
         <label class="label cursor-pointer gap-1 text-xs"><input id="facedown-toggle" type="checkbox" class="toggle toggle-xs" />Play face down</label>
         <button id="chat-btn" class="btn btn-sm indicator">Chat<span id="chat-badge" class="indicator-item badge badge-secondary badge-xs hidden">0</span></button>
         <button id="log-btn" class="btn btn-sm">Activity log</button>
+        <button id="score-btn" class="btn btn-sm">Scoreboard</button>
         <button id="seating-btn" class="btn btn-sm hidden">Players</button>
       </nav>
 
@@ -129,6 +130,27 @@
     <dialog id="log-dialog" class="modal">
       <div class="modal-box"><h2 class="font-bold text-lg mb-2">Activity log</h2><ol id="log-list" class="text-sm flex flex-col gap-1"></ol>
         <div class="modal-action"><form method="dialog"><button class="btn">Close</button></form></div></div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+    </dialog>
+
+    <dialog id="score-dialog" class="modal">
+      <div class="modal-box max-w-4xl flex flex-col gap-2">
+        <h2 class="font-bold text-lg">Scoreboard</h2>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <span>Scorekeeper: <strong id="score-keeper-name"></strong></span>
+          <label id="score-keeper-pick" class="hidden flex items-center gap-1 ml-auto">Change to
+            <select id="score-keeper-select" class="select select-sm select-bordered"></select>
+          </label>
+        </div>
+        <p id="score-error" class="text-error text-sm" role="alert"></p>
+        <p id="score-empty" class="text-sm opacity-70">No rounds yet.</p>
+        <div class="overflow-x-auto"><table id="score-table" class="table table-sm table-pin-cols"></table></div>
+        <div class="modal-action flex-wrap">
+          <button id="score-add" type="button" class="btn btn-sm btn-success hidden">Add round</button>
+          <button id="score-clear" type="button" class="btn btn-sm btn-error hidden">Clear scoreboard</button>
+          <form method="dialog"><button class="btn btn-sm">Close</button></form>
+        </div>
+      </div>
       <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
     </dialog>
 
