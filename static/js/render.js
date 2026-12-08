@@ -305,6 +305,16 @@ export function renderSeatingList(onMove, onDragStart) {
     down.disabled = index === order.length - 1;
     down.onclick = () => onMove(id, 1);
     row.append(grip, el("span", "w-5 text-xs opacity-60", String(index + 1)), el("span", "flex-1 truncate", p.name), up, down);
+    if (id !== ui.state.you.id) {
+      const remove = el("button", "btn btn-xs btn-error ml-2", "Remove");
+      remove.setAttribute("aria-label", `Remove ${p.name} from the table`);
+      remove.onclick = () => {
+        if (confirm(`Remove ${p.name} from the table? Their cards and won tricks go back into the stack.`)) {
+          send({ type: "kick", player_id: id });
+        }
+      };
+      row.append(remove);
+    }
     list.append(row);
   });
 }

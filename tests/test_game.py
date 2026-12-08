@@ -436,6 +436,17 @@ def test_kick_returns_hand_table_and_won_piles_to_stack() -> None:
     assert_valid_room(room)
 
 
+def test_kick_shuffles_returned_cards_into_the_stack() -> None:
+    """Otherwise the next draws would hand out the removed player's cards."""
+    room = game.deal(make_room(3), "p1", 5)
+    before = len(room["stack"])
+    returned = set(room["players"]["p3"]["hand"])
+    room = game.remove_player(room, "p1", "p3", shuffle_fn=lambda c: c.reverse())
+    assert len(room["stack"]) == before + 5
+    assert set(room["stack"][:5]) == returned  # no longer on top
+    assert_valid_room(room)
+
+
 def test_cannot_kick_self_or_unknown() -> None:
     room = make_room(2)
     with pytest.raises(ValueError, match="yourself"):

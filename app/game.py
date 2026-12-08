@@ -173,9 +173,14 @@ def reorder_players(room: dict, player_id: str, order: list[str]) -> dict:
     return new
 
 
-def remove_player(room: dict, player_id: str, target_id: str) -> dict:
-    """Host removes (kicks) a player; hand, table cards and won piles go back
-    to the stack."""
+def remove_player(
+    room: dict,
+    player_id: str,
+    target_id: str,
+    shuffle_fn: ShuffleFn = cards.system_shuffle,
+) -> dict:
+    """Host removes (kicks) a player; hand, table cards and won piles are
+    shuffled back into the stack."""
     _require_host(room, player_id)
     if target_id == player_id:
         raise ValueError("You cannot remove yourself")
@@ -187,6 +192,7 @@ def remove_player(room: dict, player_id: str, target_id: str) -> dict:
         new["stack"].extend(trick)
     new["stack"].extend(e["card"] for e in new["table"] if e["owner"] == target_id)
     new["table"] = [e for e in new["table"] if e["owner"] != target_id]
+    new["stack"] = cards.shuffle(new["stack"], shuffle_fn)
     new["seat_order"].remove(target_id)
     if new["next_player_id"] == target_id:
         new["next_player_id"] = new["seat_order"][0]

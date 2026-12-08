@@ -184,7 +184,7 @@ All state changes happen on the server. Each action validates the sender, applie
 | `set_next_player` `{player_id}` | Move the highlight. The **only** action that changes `next_player_id` (plus the kick fallback below). |
 | `collect_all` | Move every card from hands, table and won piles into the stack, shuffle it, `phase = "lobby"`. |
 | `reorder_players` `{order}` | Replace `seat_order`; `order` must be an exact permutation of the current players. |
-| `kick` `{player_id}` | Remove a player (not yourself). Their hand, table cards and won piles go back to the stack. If they were highlighted, the highlight falls back to the first seat. |
+| `kick` `{player_id}` | Remove a player (not yourself). Their hand, table cards and won piles are shuffled back into the stack. If they were highlighted, the highlight falls back to the first seat. |
 | `make_host` `{player_id}` | Transfer host rights. |
 
 **Any player**
@@ -261,7 +261,7 @@ Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler
 
 **Round table**: a CSS-gradient felt oval with a wood rim. Seats sit on an ellipse in percentages; the viewer is at the bottom and seat `i` (relative to the viewer) is at angle `90deg + i * 360 / n`, so play runs clockwise on screen (bottom, left, top, right). A nameplate shows a coloured initial avatar, name, host crown, a green or grey connected dot, a fan of up to 7 card backs with an `xN` badge, and the won pile with an `xN` tricks badge. The highlighted player (`next_player_id`) has a glowing ring and a "deals first" label; the host clicks a seat to move it. The draw stack and its count sit in a side panel next to the table (above it on phones), not on the felt; click it or drag it to your hand to draw. The centre of the table holds only the played cards, placed toward their owner's side with a stable per-slot rotation, plus the **Trick (N)** drag handle. Your hand is a fanned row under the table that never scrolls: cards overlap more as the hand grows (26 cards fit).
 
-**Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log) plus **Seating** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
+**Controls**: a sticky dealer's tray for the host (**Shuffle**, **Deal [N] each** with a stepper capped by what the stack allows, **Collect trick for [player]**, **Collect all**); a toolbar for everyone (Sort: Suit, Sort: Rank, Ace high, Play face down, Chat with unread badge, Activity log) plus **Players** for the host; a **Collect trick** button above the hand while the table has cards (collects to yourself).
 
 **Bids**: a **My bid** control above your hand: `−` / `+` step through none, blind nil, 0, 1, 2, ... (up to 1000), or type a number or short text (suggestions: blind nil, 0-6). Each nameplate shows a `Bid: X` badge to everyone. The app does not score or enforce bids.
 
@@ -275,13 +275,13 @@ Vanilla JS as ES modules (`<script type="module" src="/js/app.js">`), no bundler
 - Keyboard: `Enter`/`Space` selects a focused card, arrow keys move it within the hand.
 - State that arrives mid-drag is applied the moment the drag ends.
 
-**Seating dialog** (host): a list reorderable by dragging the grip or with up/down buttons; the table re-renders live while dragging, and `reorder_players` is sent.
+**Players dialog** (host): a list in seat order, reorderable by dragging the grip or with up/down buttons; the table re-renders live while dragging, and `reorder_players` is sent. Every row but the host's own has **Remove**, which asks for confirmation and sends `kick`. The removed player returns to Home; the table, code and everyone else carry on. Removal is not a ban: anyone with the code can join again.
 
 **Chat**: a drawer with daisyUI bubbles (yours on the right), name and local `HH:MM` per message (date added if not today), unread badge, `Enter` to send. Messages are rendered with `textContent`. `chat_history` fills it on connect; `chat` appends.
 
 **Deal animation**: when a new "dealt N cards each" log line arrives, card backs fly from the stack to each seat in deal order (about 80ms apart, capped at 2.5s overall). It is cosmetic, never delays state, and is skipped under `prefers-reduced-motion`.
 
-**Networking**: `{code, player_id, token}` is stored in `localStorage`. The page resumes automatically on load, and after any socket drop with exponential backoff from 1s to 15s and a "Reconnecting..." banner. **Home** keeps the saved session (so Resume works); close code 4401 means "This table is gone" (session cleared); 4403 means removed. A ping goes out every 25s. Render purely from the latest `state`; escape all player text with `textContent`.
+**Networking**: `{code, player_id, token}` is stored in `localStorage`. The page resumes automatically on load, and after any socket drop with exponential backoff from 1s to 15s and a "Reconnecting..." banner. **Home** keeps the saved session (so Resume works); close code 4401 means you are no longer at that table (session cleared); 4403 means removed. A ping goes out every 25s. Render purely from the latest `state`; escape all player text with `textContent`.
 
 **CSS build**: `scripts/build_css.sh` runs the pinned Tailwind standalone CLI (input `static/tailwind/input.css`, output `static/css/app.css`, minified) with the daisyUI 5 plugin, light and dark themes. Felt, wood and the selected-card glow are plain CSS in `input.css`.
 
@@ -404,13 +404,13 @@ Later ideas, in rough order: score keeping, optional room password, saved state 
 Run `./scripts/build_css.sh` and `poetry run uvicorn app.main:app`, then use 3 windows (use private windows so each has its own `localStorage`) and a phone-sized viewport (about 390px wide) with 2, 4 and 8 players.
 
 1. **Layout**: you are always at the bottom; others run clockwise (left, top, right). Nameplates do not overlap badly at 8 players on 390px. The hand fits without scrolling, including 26 cards with 2 players.
-2. **Reconnect**: refresh a window and it returns to the same seat, hand order and host status. Close the tab, reopen, and use **Resume**. Stop and restart the server and confirm "This table is gone" returns to Home. Open the same player in two tabs and confirm `connected` stays green when one closes. Clear storage, then use **Join** with the old name and the **take my seat back** button.
+2. **Reconnect**: refresh a window and it returns to the same seat, hand order and host status. Close the tab, reopen, and use **Resume**. Stop and restart the server and confirm "You are no longer at that table" returns to Home. Open the same player in two tabs and confirm `connected` stays green when one closes. Clear storage, then use **Join** with the old name and the **take my seat back** button.
 3. **Dealing**: host clicks a seat to highlight it; **Deal N each** hands cards out one at a time from that seat clockwise; nothing moves the highlight automatically. The animation plays and is skipped with reduced motion.
 4. **Tricks**: play cards, then **Collect trick** (to yourself), the host's **Collect trick for...**, and dragging the **Trick (N)** handle onto a seat (host: any seat, others: own seat only; an invalid drop snaps back). Won piles show `xN` and nobody sees contents. **Collect all** brings the won piles back and shuffles.
 5. **Selection**: tap to select and deselect; raised with a primary border and glow; `Enter` plays face up, `Escape` deselects; selection survives sorting and incoming updates.
 6. **Drag and drop (mouse and touch)**: reorder within the hand; hand to felt (face up or, with the toggle, face down); hand to the Face down zone; table card to hand (take); stack to hand (draw); arrow keys move a focused card.
 7. **Sort**: Suit and Rank buttons, a second click toggles descending, Ace high toggle; the order persists after a refresh.
-8. **Seating dialog**: drag the grip and use the arrows; all windows update.
+8. **Players dialog**: drag the grip and use the arrows; all windows update. **Remove** a player (cancel once, then confirm): their window returns to Home with a message, their seat disappears everywhere, and the stack count goes up by their cards.
 9. **Chat**: messages show on every window with name and local time, your own on the right, unread badge while closed, history on reconnect, rate-limit error after 5 quick messages.
 10. **Bids**: set a bid with the stepper and by typing; it appears on that seat in every window; **Collect all** clears bids; the badge fits on a phone with 8 players.
 11. **Privacy**: no window ever shows another player's hand or face-down cards.

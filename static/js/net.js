@@ -66,7 +66,7 @@ export function connect() {
   };
   ws.onclose = (event) => {
     clearInterval(pingTimer);
-    if (event.code === 4401) return on.gone("This table is gone (it ended, or your seat was taken over).");
+    if (event.code === 4401) return on.gone("You are no longer at that table (it ended, you were removed, or your seat was taken over).");
     if (event.code === 4403) return on.gone("You were removed from the table.");
     on.status(false);
     reconnectTimer = setTimeout(connect, backoff);
