@@ -86,7 +86,6 @@ function seatNode(p, pos) {
 
   plate.append(top, fan);
   if (p.bid) plate.append(el("span", "badge badge-warning badge-sm max-w-full whitespace-nowrap font-bold", `Bid: ${p.bid}`));
-  if (isNext) plate.append(el("span", "text-[10px] font-bold text-yellow-600", "deals first"));
   wrap.append(plate);
 
   if (p.won_tricks > 0) {
