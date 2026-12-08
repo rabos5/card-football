@@ -268,10 +268,15 @@ export function renderControls() {
   $("tray-collect-btn").disabled = s.table.length === 0;
 }
 
+let shownBid = ""; // the server bid at the last render
+
 export function renderBid() {
   const input = $("bid-input");
-  // Don't overwrite what the player is typing.
-  if (document.activeElement !== input) input.value = playerById(ui.state.you.id)?.bid || "";
+  const bid = playerById(ui.state.you.id)?.bid || "";
+  // Don't overwrite what the player is typing, unless their bid itself changed
+  // (e.g. the host collected all, which clears every bid).
+  if (document.activeElement !== input || bid !== shownBid) input.value = bid;
+  shownBid = bid;
 }
 
 export function renderHeader() {
