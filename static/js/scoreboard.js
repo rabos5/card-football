@@ -3,11 +3,13 @@ import { send } from "./net.js";
 import { ui } from "./store.js";
 import { $, el } from "./util.js";
 
+// The three mini columns under each player. "score" is a running total that the
+// scorekeeper types in; the app never adds anything up.
 const FIELDS = ["bid", "made", "score"];
-const MADE_TEXT = { "": "", yes: "✓ made", no: "✗ missed" };
+const HEADINGS = { bid: "Bid", made: "Made", score: "Total" };
+const edge = (field) => (field === "bid" ? " border-l border-base-300" : "");
 let builtShape = null; // what the table was last built for
 let cells = []; // [{row, key, nodes}] for updating in place
-let totalsFoot = null;
 
 const canEdit = () => ui.state.scorekeeper_id === ui.state.you.id;
 
@@ -17,21 +19,15 @@ function setValue(row, key, field, value) {
 }
 
 function editor(row, column, field) {
-  const label = `${column.name} ${field}`;
-  let node;
+  const node = el("input", field === "made" ? "checkbox checkbox-sm" : "input input-xs input-bordered w-16 text-center");
   if (field === "made") {
-    node = el("select", "select select-xs select-bordered w-24");
-    for (const [value, text] of [["", "made?"], ["yes", MADE_TEXT.yes], ["no", MADE_TEXT.no]]) {
-      const option = el("option", "", text);
-      option.value = value;
-      node.append(option);
-    }
+    node.type = "checkbox";
+    node.onchange = (e) => setValue(row, column.key, field, e.target.checked ? "yes" : "no");
   } else {
-    node = el("input", "input input-xs input-bordered w-24");
-    node.placeholder = field;
     node.maxLength = field === "bid" ? 10 : 7;
     node.autocomplete = "off";
     if (field === "bid") node.setAttribute("list", "bid-options");
+    node.onchange = (e) => setValue(row, column.key, field, e.target.value);
     node.onkeydown = (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -39,27 +35,34 @@ function editor(row, column, field) {
       }
     };
   }
-  node.setAttribute("aria-label", label);
-  node.onchange = (e) => setValue(row, column.key, field, e.target.value);
+  node.setAttribute("aria-label", `${column.name} ${HEADINGS[field]}`);
   return node;
 }
 
-function headerRow(columns) {
-  const tr = el("tr");
-  tr.append(el("th", "", "Round"));
-  for (const c of columns) tr.append(el("td", "font-bold text-center", c.name));
-  return tr;
+function header(columns) {
+  const head = el("thead");
+  const names = el("tr");
+  const round = el("th", "", "Round");
+  round.rowSpan = 2;
+  names.append(round);
+  const headings = el("tr");
+  for (const column of columns) {
+    const name = el("td", "border-l border-base-300 text-center font-bold", column.name);
+    name.colSpan = FIELDS.length;
+    names.append(name);
+    for (const field of FIELDS) headings.append(el("td", `text-center${edge(field)}`, HEADINGS[field]));
+  }
+  head.append(names, headings);
+  return head;
 }
 
 function build(board) {
   const edit = canEdit();
   cells = [];
-  const head = el("thead");
-  head.append(headerRow(board.columns));
   const body = el("tbody");
   board.rows.forEach((row, index) => {
     const tr = el("tr");
-    const number = el("th", "align-top", String(index + 1));
+    const number = el("th", "whitespace-nowrap", String(index + 1));
     if (edit) {
       const remove = el("button", "btn btn-ghost btn-xs ml-1", "✕");
       remove.type = "button";
@@ -71,26 +74,18 @@ function build(board) {
     }
     tr.append(number);
     for (const column of board.columns) {
-      const box = el("div", "flex flex-col items-center gap-1");
       const nodes = {};
       for (const field of FIELDS) {
-        nodes[field] = edit ? editor(row.id, column, field) : el("span", field === "score" ? "font-bold" : "text-xs");
-        box.append(nodes[field]);
+        nodes[field] = edit ? editor(row.id, column, field) : el("span", field === "score" ? "font-bold" : "");
+        const td = el("td", `text-center${edge(field)}`);
+        td.append(nodes[field]);
+        tr.append(td);
       }
       cells.push({ row: row.id, key: column.key, nodes });
-      const td = el("td", "align-top");
-      td.append(box);
-      tr.append(td);
     }
     body.append(tr);
   });
-  const foot = el("tfoot");
-  const totals = el("tr");
-  totals.append(el("th", "", "Total"));
-  for (const _ of board.columns) totals.append(el("td", "text-center text-base font-bold"));
-  foot.append(totals);
-  $("score-table").replaceChildren(head, body, foot);
-  return foot;
+  $("score-table").replaceChildren(header(board.columns), body);
 }
 
 // Update values without rebuilding, so typing isn't interrupted by new state.
@@ -100,23 +95,16 @@ function fill(board) {
   for (const { row, key, nodes } of cells) {
     const cell = rows.get(row)?.cells[key] || { bid: "", made: "", score: "" };
     if (edit) {
-      for (const field of FIELDS) {
+      nodes.made.checked = cell.made === "yes";
+      for (const field of ["bid", "score"]) {
         if (document.activeElement !== nodes[field]) nodes[field].value = cell[field];
       }
     } else {
-      nodes.bid.textContent = cell.bid ? `Bid ${cell.bid}` : "";
-      nodes.made.textContent = MADE_TEXT[cell.made];
+      nodes.bid.textContent = cell.bid;
+      nodes.made.textContent = cell.made === "yes" ? "✓" : "—";
       nodes.score.textContent = cell.score;
     }
   }
-}
-
-function updateTotals(board) {
-  const row = totalsFoot.children[0];
-  board.columns.forEach((c, i) => {
-    const sum = board.rows.reduce((total, r) => total + Number(r.cells[c.key]?.score || 0), 0);
-    row.children[i + 1].textContent = String(sum);
-  });
 }
 
 function renderKeeperPicker() {
@@ -141,13 +129,13 @@ export function renderScoreboard() {
   $("score-add").classList.toggle("hidden", !canEdit());
   $("score-clear").classList.toggle("hidden", !canEdit() || board.rows.length === 0);
   $("score-empty").classList.toggle("hidden", board.rows.length > 0);
+  $("score-table").classList.toggle("hidden", board.rows.length === 0);
   const shape = JSON.stringify([canEdit(), board.columns, board.rows.map((r) => r.id)]);
   if (shape !== builtShape) {
-    totalsFoot = build(board);
+    build(board);
     builtShape = shape;
   }
   fill(board);
-  updateTotals(board);
 }
 
 export function showScoreError(message) {
